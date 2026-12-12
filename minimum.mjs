@@ -1,12 +1,12 @@
 import { solveAC } from "./repro.mjs";
-import { evaluateAcceptance, compareAcceptance, sweepSettings } from "./acceptance.mjs";
+import { evaluateAcceptance, compareAcceptance, sweepSettings, acCommand } from "./acceptance.mjs";
 import { compareSweeps } from "./sweep-check.mjs";
 
 // A batch shares only the ideal voltage source and ground. Internal nets and
 // element names use numeric indices, never spelling derived from user labels.
 async function batch(spec, measurement, sets) {
   const { levels, backbone, capacitors, resistors } = spec.ladder;
-  const { startHz, stopHz, points } = sweepSettings(measurement);
+  const { points } = sweepSettings(measurement);
   const deck = ["RC subset verification", "Vin source 0 DC 0 AC 1"];
   const outputs = sets.map((removed, i) => {
     const node = n => n === "GND" ? "0" : n === levels[0] ? "source" : "b" + i + "n" + levels.indexOf(n);
@@ -17,7 +17,7 @@ async function batch(spec, measurement, sets) {
     }
     return "v(" + node(measurement.output) + ")";
   });
-  deck.push([".ac lin",points,startHz,stopHz].join(" "), ".save v(source) " + outputs.join(" "), ".end", "");
+  deck.push(acCommand(measurement), ".save v(source) " + outputs.join(" "), ".end", "");
   const result = await solveAC(deck.join("\n"));
   const vectors = new Map(result.data.map(v => [v.name.toLowerCase(),v.values]));
   const get = name => {

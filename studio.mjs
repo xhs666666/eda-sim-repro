@@ -75,7 +75,7 @@ function artifact(res, id, file) {
         Object.assign(files, projectFiles(join(dir, name), name));
       }
       if (entry.isFile() && (/^(original|handoff|trial-[1-6])(?:\.cir|-readback\.json|-waveform\.csv)$/.test(name) || modelTurn.test(name) ||
-        ["result.json", "model-input.txt", "model-reply.json"].includes(name))) {
+        ["result.json", "source.cir", "model-input.txt", "model-reply.json"].includes(name))) {
         files[name] = readFileSync(join(dir, name));
       }
     }
@@ -89,6 +89,7 @@ function artifact(res, id, file) {
     files["README.txt"] = Buffer.from([
       "嘉立创 EDA 仿真复验证据",
       "保留工程 " + report.selected,
+      ...(report.source?.type === "spice-ac" ? ["含本地原始网表 source.cir，分享前请检查文件内容。波形为独立 ngspice 复算。"] : []),
       ...(report.planSource === "exhaustive" ? ["独立枚举生成的最小方案，不计为 AI 试删结果。"] : []),
       "result.json 记录验收条件、候选和判定。",
       "各工程附对应的网表、逐脚回读和实测扫频 CSV。",

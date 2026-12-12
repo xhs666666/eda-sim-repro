@@ -1,0 +1,5 @@
+{
+  "input": "in", "output": "n0", "hz": 10, "minDb": -0.44552789422304506, "toleranceDb": 0.1,
+  "checks": [{"id":"attenuation","label":"高频衰减","kind":"gain","hz":1000,"maxDb":-20}],
+  "audit": true
+}

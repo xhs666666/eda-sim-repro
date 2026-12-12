@@ -1,0 +1,81 @@
+{
+  "source": {
+    "type": "spice-ac",
+    "stamp": {
+      "sha256": "e18f494a6aa98e292d0d568bbc1ae7cc8a4d574d194a16fdb0a8dce3a511ab12"
+    }
+  },
+  "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026",
+  "measurement": {
+    "input": "in",
+    "output": "n0",
+    "hz": 10,
+    "minDb": -0.44552789422304506,
+    "toleranceDb": 0.1,
+    "checks": [
+      {
+        "id": "attenuation",
+        "label": "高频衰减",
+        "kind": "gain",
+        "hz": 1000,
+        "maxDb": -20
+      }
+    ],
+    "sweep": {
+      "startHz": 1,
+      "stopHz": 10000,
+      "points": 801,
+      "scale": "dec",
+      "pointsPerDecade": 200
+    }
+  },
+  "samples": 801,
+  "baseline": {
+    "db": -0.08286774183039522,
+    "failed": false,
+    "passives": 2
+  },
+  "handoff": {
+    "db": -0.08286774183039522,
+    "failed": false,
+    "passives": 2
+  },
+  "removed": [],
+  "checks": [
+    {
+      "id": "primary",
+      "label": "主验收频点",
+      "kind": "gain",
+      "hz": 10,
+      "minDb": -0.44552789422304506,
+      "db": -0.08286774183039522,
+      "status": "pass"
+    },
+    {
+      "id": "attenuation",
+      "label": "高频衰减",
+      "kind": "gain",
+      "hz": 1000,
+      "maxDb": -20,
+      "db": -22.86999748584321,
+      "status": "pass"
+    }
+  ],
+  "verified": true,
+  "livePageVerified": false,
+  "csvSha256": "da80b86a49127712c9d4104cf2a3649989dbc484738b16fae595e53e02e9cdb2",
+  "comparison": {
+    "samples": 801,
+    "gainDb": {
+      "max": 3.552713678800501e-15,
+      "frequencyHz": 421.6965034285979
+    },
+    "phaseDeg": {
+      "max": 0,
+      "frequencyHz": 1
+    },
+    "limitDb": 1e-8,
+    "limitDeg": 1e-7,
+    "passed": true
+  }
+}

@@ -77,9 +77,12 @@ function drawChart() {
   const step = niceStep(high - low || 1, 5);
   const bottom = deltaMode ? 0 : Math.floor(low / step) * step;
   const top = Math.max(bottom + step, Math.ceil(high / step + 0.12) * step);
-  const x = f => box.left + (f - first) / (last - first) * (box.right - box.left);
+  const logAxis = active.measurement.sweep?.scale === "dec";
+  const fraction = f => logAxis ? Math.log(f/first)/Math.log(last/first) : (f-first)/(last-first);
+  const at = ratio => logAxis ? first*(last/first)**ratio : first+(last-first)*ratio;
+  const x = f => box.left + fraction(f) * (box.right - box.left);
   const y = gain => box.bottom - (gain - bottom) / (top - bottom) * (box.bottom - box.top);
-  plot = { ...box, first, last };
+  plot = { ...box, at };
 
   function line(points, color, dash = [], weight = 1) {
     ctx.strokeStyle = color;
@@ -106,7 +109,7 @@ function drawChart() {
   const tickCount = w < 325 ? 2 : 4;
   const unit = first >= 1e6 ? 1000 : 1;
   for (let tick = 0; tick <= tickCount; tick++) {
-    const f = first + (last - first) * tick / tickCount;
+    const f = at(tick/tickCount);
     line([[x(f), box.top], [x(f), box.bottom]], palette.grid);
     ctx.textAlign = tick === 0 ? "left" : tick === tickCount ? "right" : "center";
     ctx.fillText(frequencies.format(f / unit), x(f), box.bottom + 13);
@@ -331,7 +334,10 @@ function renderReport() {
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
   assign("report-title", title + (replay ? " · 历史回放" : ""));
-  assign("report-subtitle", (comparison || source.type === "sample" ? "自建样板" : "导入工程") + " · " + hz(measurement.hz) +
+  const origin = source.type === "spice-ac"
+    ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
+    : comparison || source.type === "sample" ? "自建样板" : "导入工程";
+  assign("report-subtitle", origin + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (steps.length ? " · " + strategies[planSource] : ""));
   assign("baseline-value", db(original.db));
   assign("selected-value", db(current.db));
@@ -465,7 +471,7 @@ new ResizeObserver(redraw).observe(canvas);
 for (const type of ["pointermove", "pointerdown"]) canvas.addEventListener(type, event => {
   if (!picture || !plot || (type === "pointermove" && event.pointerType !== "mouse")) return;
   const ratio = Math.max(0, Math.min(1, (event.offsetX - plot.left) / (plot.right - plot.left)));
-  goToFrequency(plot.first + (plot.last - plot.first) * ratio);
+  goToFrequency(plot.at(ratio));
 });
 slider.addEventListener("input", () => setCursor(Number(slider.value)));
 node("jump-test").addEventListener("click", () => goToFrequency(picture.frequency));

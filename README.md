@@ -4,7 +4,47 @@
 
 拟报 **AI Agent 赛道 · AI 辅助电路仿真**。#嘉立创EDA AI生态热身赛
 
-## 0.5.1 快速复验
+## 0.6.0 从交流仿真网表开始
+
+手里只有仿真页导出的 `.cir` 时，也能生成可编辑的嘉立创普通原理图。先用随附的自建负载样板跑一次。安装需要 Node.js 22 及以上和网络或完整缓存。不需要登录模型账号。
+
+```sh
+npm ci --ignore-scripts
+node import-ac.mjs examples/native-rc/loaded.cir examples/native-rc/loaded.json runs/loaded
+node verify-handoff.mjs runs/loaded
+```
+
+请指定尚不存在的运行目录。预期 1 Hz 到 10 kHz 共 801 点。去掉输入旁路 R2 后 1 kHz 仍为 −22.054166 dB。再去掉 R3，增益升至 −16.072235 dB，原先低于 −18 dB 的问题消失，程序拒绝第二步。保留 3 件，`sourceVerified` 与 `verified` 均为 true，`minimum.gap` 为 0。[已生成的样板工程和交接包](evidence/native-060/loaded-rc.zip) 可直接解压后复核。选中工程为 `trial-1/trial-1.eprj3`，保留同目录的 sch 文件夹。
+
+在 `npm run studio` 的「本地工程」也能填写 .cir 路径。按网表填写输入与输出，扫频沿用文件中的设置。横轴随 LIN 或 DEC 切换，阈值必须落在实际采样点上。试删与最小规模核验由独立 ngspice 执行，导入文件不会发给模型。**完整证据会带上原始网表及注释，公开前请检查内容。**
+
+### 网表范围与验收条件
+
+- 文件为 UTF-8、最多 64 KiB，以星号标题开头，以 .end 结束。限一至三级无源 RC 梯形低通，节点为英文标识，0 或 GND 接地。R1 / RR1、C1 / CC1 分别归一到 R1、C1。按 SPICE 规则以 MEG 表示兆，M 表示毫。J1 和 J2 是为普通图生成的输入与测量端口。
+- 仅接受对地 AC 1、相位 0 的单个理想源，可带 DC 0 或七参数零幅度 PULSE。扫频支持 `.ac LIN 点数 起点 终点` 和 `.ac DEC 每十倍频程点数 起点 终点`，总点数 21 至 1001，要求终点对齐。拒绝其他分析、任意控制语句、外部模型和额外器件。程序解析后按允许的器件和参数重建网表，不执行输入文件内的任意指令。
+- 使用 [loaded.json](examples/native-rc/loaded.json) 修改测点、限值和容差。额外验收项可参照 [filter.json](examples/native-rc/filter.json)。保留原始文件的 SHA-256，并在交接复算时比对阻容位号、两脚网络、参数和扫频。完整性检查不能独立证明作者身份。
+
+### 对照历史原生波形
+
+在导入命令末尾追加参考 CSV 文件路径。可用表头为 `trace,x,y` 或 `dataset,trace,x,y`（仅数据集 1）。每行轨迹名形如 `"v(in) gain"`、`"v(in) phase"`，对应频率 Hz、幅值 dB 或相位度数。需要同时提供输入、输出的两种轨迹。程序计算输出相对输入的增益和相位，处理相位绕回，逐点比较，拒绝插值和缺测。
+
+检查 `source-comparison.json` 中的 `comparison.passed`，允许误差 1e-8 dB 和 1e-7°。超差时退出码为 1。该字段与工程交接的 `verified` 分开。随附 [历史对照摘要](evidence/native-060/historical-comparison.json) 只含统计量和摘要，不含原项目。任何人均可用 `node --test native-rc.test.mjs` 从解析式独立生成一阶 RC 的 801 点参考波形，并验证故意改错一个相位点时失败。
+
+### 已有嘉立创仿真页的实验接口
+
+目前只做了模拟宿主测试，尚未在真实客户端验收本版采集和回推。要求已有可见的 NGspice 仿真页（类型 8），使用官方桌面 CLI 提供的会话、项目和图页标识。没有自动创建仿真页、保存设计或替换当前工程。以下占位符须替换为实际值，`capture-dir` 和 `new-run` 分别为新目录。
+
+```sh
+node native-session.mjs capture CLI SESSION PROJECT_UUID PAGE_UUID capture-dir
+node import-ac.mjs capture-dir/export.cir SETTINGS.json new-run
+node native-session.mjs push CLI SESSION PROJECT_UUID PAGE_UUID capture-dir new-run
+```
+
+第一步用 [getSimulationNetlistFile](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getsimulationnetlistfile.html) 只读导出，前后核对活动页和连续两份网表。第三步为可选操作，调用 [pushData](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_simulationengine.pushdata.html) 将经独立复算的**原始基线**发回同一会话。原始网表和点列作为本机 CLI 参数传递，受系统长度限制。一次采集只允许一次回推尝试，超时先核查页面和回执，不自动重试。
+
+官方示例给出了瞬态点。这里采用实验性的交流点字段 frequencyHz、gainDb、phaseDeg，客户端是否识别仍待验证。`eventDispatched` 仅说明接口调用返回，`displayVerified` 始终为 false。采集目录含会话标识和原网表，不用于公开打包。交接 ZIP 可以单独离线验证。
+
+## 四组策略快速复验
 
 先看一个交接问题。三级 RC 滤波器有 14 个阻容件，1 kHz 增益低于 −25 dB。只允许删接地电阻，保留原来的超差和整段曲线。按阻值和拓扑试三次后还有 11 件。还能再少吗？
 
@@ -111,7 +151,7 @@ node ladder-bench.mjs replay runs/criteria-replay evidence/multi-criteria/adapti
 node verify-handoff.mjs evidence/multi-criteria/heuristic
 ```
 
-可在「自定义扫频和验收项」粘贴 JSON。扫频支持 21–1001 个线性采样点；所有验收频率必须与采样网格对齐。示例将 1 kHz 的主验收保留在表单栏内，另设低频参考和相对增益。
+可在「自定义扫频和验收项」粘贴 JSON。普通样板默认使用 21–1001 个线性采样点，交流网表还可沿用对数采样；所有验收频率必须与采样网格对齐。示例将 1 kHz 的主验收保留在表单栏内，另设低频参考和相对增益。
 
 ```json
 {

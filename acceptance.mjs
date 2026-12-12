@@ -7,6 +7,11 @@ export function sweepSettings(measurement) {
   return measurement.sweep ?? { startHz: measurement.hz - span, stopHz: measurement.hz + span, points: 201 };
 }
 
+export function acCommand(measurement) {
+  const {startHz,stopHz,points,scale,pointsPerDecade} = sweepSettings(measurement);
+  return [".ac",scale==="dec" ? "dec" : "lin",pointsPerDecade ?? points,startHz,stopHz].join(" ");
+}
+
 export function validateMeasurement(measurement) {
   if (!measurement || !Number.isFinite(measurement.hz) || measurement.hz < 1 || measurement.hz > 1e8 ||
       !Number.isFinite(measurement.minDb) || measurement.minDb < -200 || measurement.minDb > 30 ||
@@ -14,20 +19,30 @@ export function validateMeasurement(measurement) {
     throw new Error("请检查频率、增益下限和扫频容差");
   }
   if (measurement.sweep !== undefined && (!measurement.sweep || typeof measurement.sweep !== "object" ||
-      Array.isArray(measurement.sweep) || Object.keys(measurement.sweep).some(key => !["startHz", "stopHz", "points"].includes(key)))) {
+      Array.isArray(measurement.sweep) || Object.keys(measurement.sweep).some(key => !["startHz", "stopHz", "points","scale","pointsPerDecade"].includes(key)))) {
     throw new Error("扫频配置须包含起点、终点及采样点数");
   }
-  const { startHz, stopHz, points } = sweepSettings(measurement);
+  const { startHz, stopHz, points, scale, pointsPerDecade } = sweepSettings(measurement);
   if (!positiveHz(startHz) || !positiveHz(stopHz) || stopHz <= startHz ||
       !Number.isInteger(points) || points < 21 || points > 1001) {
     throw new Error("扫频范围或采样点数无效（允许 21 至 1001 点）");
   }
+  if (scale === "dec") {
+    if (!Number.isInteger(pointsPerDecade) || pointsPerDecade<1 ||
+        Math.abs(pointsPerDecade*Math.log10(stopHz/startHz)-(points-1))>1e-8) {
+      throw new Error("对数扫频点数与范围不符");
+    }
+  } else if (scale!==undefined || pointsPerDecade!==undefined) throw new Error("不支持的扫频类型");
   const spacing = (stopHz - startHz) / (points - 1);
   if (spacing <= 2 * Math.max(1e-8, stopHz * 1e-10)) {
     throw new Error("相邻频点过近，无法唯一匹配验收读数");
   }
   const hasFrequency = hz => {
     if (!positiveHz(hz) || hz < startHz || hz > stopHz) return false;
+    if (scale==="dec") {
+      const index = Math.round(Math.log10(hz/startHz)*pointsPerDecade);
+      return near(startHz*10**(index/pointsPerDecade),hz);
+    }
     return near(startHz + Math.round((hz - startHz) / spacing) * spacing, hz);
   };
 

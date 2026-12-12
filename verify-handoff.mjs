@@ -1,6 +1,8 @@
+import { transferPoints } from "./native-wave.mjs";
+import { readNative, matchNative } from "./native-rc.mjs";
 import { auditMinimum } from "./minimum.mjs";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -84,7 +86,7 @@ function verifySavedProject(project, measurement, requireFile) {
   return { ...imported, parts, name };
 }
 
-export async function verifyHandoff(directory, { audit = false } = {}) {
+export async function verifyHandoff(directory, { audit = false, wave = false } = {}) {
   const root = realpathSync(directory);
   const listed = verifyManifest(root);
   const requireFile = path => {
@@ -102,6 +104,12 @@ export async function verifyHandoff(directory, { audit = false } = {}) {
       pinsFor(baseline.components).length !== report.baseline.pinCount) {
     throw new Error("原始工程与运行报告的基线身份不一致");
   }
+  const hasNative = report.source?.type==="spice-ac";
+  if (hasNative) {
+    const source=readNative(requireFile("source.cir"),measurement);
+    if (!measurement.sweep || source.stamp.sha256!==report.source.stamp?.sha256) throw new Error("来源网表摘要不一致");
+    matchNative(source,baseline);
+  } else if (listed?.has("source.cir") || existsSync(join(root,"source.cir"))) throw new Error("缺少来源网表记录");
   const selected = report.selected === report.baseline.project
     ? baseline : verifySavedProject(report.selected, measurement, requireFile);
   const knownShunts = new Set(baseline.spec.others.map(part => part.id));
@@ -148,6 +156,8 @@ export async function verifyHandoff(directory, { audit = false } = {}) {
     }
     return {
       ...(minimum ? { minimum } : {}),
+      ...(wave && hasNative ? {points:transferPoints(JSON.parse(readFileSync(join(work,"original-waveform.json"),"utf8")),measurement)} : {}),
+      ...(hasNative ? {sourceVerified:true,source:report.source} : {}),
       verified: true, manifestFilesVerified: listed?.size ?? null, selected: report.selected, removed, measurement,
       baseline: { db: before.evaluated.db, failed: before.evaluated.failed, passives: baseline.parts.length },
       handoff: { db: after.evaluated.db, failed: after.evaluated.failed, passives: selected.parts.length },

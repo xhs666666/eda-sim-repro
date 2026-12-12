@@ -1,0 +1,4 @@
+{
+  "input": "VIN", "output": "VOUT", "hz": 1000,
+  "minDb": -18, "toleranceDb": 0.1, "audit": true
+}

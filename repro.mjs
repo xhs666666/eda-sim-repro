@@ -9,7 +9,7 @@ import { cases } from "./cases.mjs";
 import { connectDesign, schematicDesign } from "./schematic.mjs";
 import { checkSavedSweeps } from "./sweep-check.mjs";
 import { ladderDesign, wireLadder } from "./ladder.mjs";
-import { evaluateAcceptance, sweepSettings } from "./acceptance.mjs";
+import { evaluateAcceptance, sweepSettings, acCommand } from "./acceptance.mjs";
 
 const require = createRequire(import.meta.url);
 const authoring = dirname(require.resolve("easyeda-eprj3-skill/package.json"));
@@ -91,7 +91,7 @@ export function buildCircuit(spec, work, name, remove) {
     return { ref: part.id, pins: [pins.get(`${part.id}.1`), pins.get(`${part.id}.2`)], value };
   });
   const model = {
-    project: relative(work, join(project, `${name}.eprj3`)),
+    project: relative(work, join(project, `${name}.eprj3`)).replaceAll("\\","/"),
     schematicSha256: hash(contents),
     parts,
     pinCount: pins.size,
@@ -103,12 +103,12 @@ export function buildCircuit(spec, work, name, remove) {
 function deckFor(circuit, measurement) {
   const node = name => name === "GND" ? "0" : name;
   const { input, output } = measurement;
-  const { startHz, stopHz, points } = sweepSettings(measurement);
+
   return [
     "JLC schematic AC reproduction",
     `Vin ${input} 0 DC 0 AC 1`,
     ...circuit.parts.map(({ ref, pins, value }) => `${ref} ${pins.map(node).join(" ")} ${value.replace(/nF$/, "n")}`),
-    `.ac lin ${points} ${startHz} ${stopHz}`,
+    acCommand(measurement),
     `.save v(${input}) v(${output})`,
     ".end",
   ].join("\n") + "\n";

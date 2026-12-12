@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readProject } from "./project-source.mjs";
@@ -7,7 +7,7 @@ import { verifyHandoff } from "./verify-handoff.mjs";
 import { compareSweeps, readSweep } from "./sweep-check.mjs";
 
 export async function exportMinimum(source, target) {
-  const {minimum} = await verifyHandoff(source, {audit:true});
+  const {minimum,source:origin} = await verifyHandoff(source, {audit:true});
   if (!minimum) throw new Error("原工程没有可复现的超差");
   const {measurement, best:[accepted]} = minimum;
   const input = readProject(join(source,"original","original.eprj3"),measurement);
@@ -22,8 +22,9 @@ export async function exportMinimum(source, target) {
   if (!input.unchanged() || !compareSweeps(readSweep(source,"original"),readSweep(target,"original"),1e-8).passed) {
     throw new Error("重建基线与原始工程不一致");
   }
+  if (origin) copyFileSync(join(source,"source.cir"),join(target,"source.cir"));
   const report = {
-    planSource:"exhaustive", source:input.stamp, measurement, baseline, original, current,
+    planSource:"exhaustive", source:origin ?? input.stamp, measurement, baseline, original, current,
     accepted, selected:candidate.project, finalPartCount:candidate.parts.length,
   };
   const save = () => writeFileSync(join(target,"result.json"), JSON.stringify(report,null,2)+"\n");

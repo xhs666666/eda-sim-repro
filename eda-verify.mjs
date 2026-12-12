@@ -1,3 +1,4 @@
+import { readbackTargets } from "./eda-targets.mjs";
 import { execFileSync } from "node:child_process";
 import { realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -24,17 +25,9 @@ function call(...args) {
 }
 
 const results = [];
-const attempts = report.steps
-  ? report.steps.filter(step => step.project).map(step => [dirname(step.project), { project: step.project }])
-  : [["trial", report.candidate]];
-const targets = flag ? attempts.filter(([, model]) => model?.project === report.selected) : attempts;
-for (const [name, model] of [["original", report.baseline], ...targets]) {
-  if (!model) continue;
-  if (!/^(original|trial(?:-[1-6])?)$/.test(name) || model.project !== `${name}/${name}.eprj3`) {
-    throw new Error("Only generated demo projects are supported");
-  }
+for (const [name,model] of readbackTargets(report,Boolean(flag))) {
   const path = realpathSync(join(root, model.project));
-  if (relative(root, path) !== model.project) throw new Error("Project path escapes this run");
+  if (relative(root, path).replaceAll("\\","/") !== model.project) throw new Error("Project path escapes this run");
   const sheets = Object.keys(JSON.parse(readFileSync(path, "utf8")).profile.sheets);
   if (sheets.length !== 1) throw new Error("Expected one generated schematic page");
   const expected = JSON.parse(readFileSync(join(root, `${name}-readback.json`), "utf8"));
@@ -43,6 +36,7 @@ for (const [name, model] of [["original", report.baseline], ...targets]) {
   try {
     const observation = call("invoke", "--session", opened.sessionId, "--code-file", script,
       "--args", JSON.stringify({ pageId: sheets[0] }), "--timeout", "16000");
+    if (observation?.pageId!==sheets[0]) throw new Error("Unexpected readback page");
     const netlist = JSON.parse(observation.netlist);
     const components = new Map();
     for (const part of Object.values(netlist.components)) {

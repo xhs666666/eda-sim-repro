@@ -47,9 +47,9 @@
               <option value="lost-measurement">保护主信号通路</option>
             </select>
           </label>
-          <label class="field" id="project-control" hidden>.eprj3 文件完整路径
+          <label class="field" id="project-control" hidden>本地 .eprj3 或 .cir 文件路径
             <input name="project" placeholder="/path/to/project.eprj3" autocomplete="off" spellcheck="false">
-            <small>支持带 sch 目录的单页、一到三级无源 RC 梯形滤波器。</small>
+            <small>支持单页 RC 梯形工程或交流仿真网表。网表沿用原扫频，须填写实际输入和输出网名。完整证据将包含原始 .cir。</small>
           </label>
 
           <div class="control-divider"></div>
@@ -58,9 +58,9 @@
             <label class="field">输入网<input name="input" value="VIN" spellcheck="false" required></label>
             <label class="field">输出网<input name="output" value="VOUT" spellcheck="false" required></label>
           </div>
-          <label class="field">测试频率 <span class="unit-field"><input name="hz" type="number" min="1" max="100000000" value="1000" required><span>Hz</span></span></label>
+          <label class="field">测试频率 <span class="unit-field"><input name="hz" type="number" step="any" min="1" max="100000000" value="1000" required><span>Hz</span></span></label>
           <div class="pair">
-            <label class="field">增益下限 <span class="unit-field"><input name="minDb" type="number" step="0.1" min="-200" max="30" value="-18" required><span>dB</span></span></label>
+            <label class="field">增益下限 <span class="unit-field"><input name="minDb" type="number" step="any" min="-200" max="30" value="-18" required><span>dB</span></span></label>
             <label class="field">扫频容差 <span class="unit-field"><input name="toleranceDb" type="number" step="0.01" min="0" max="20" value="0.1" required><span>dB</span></span></label>
           </div>
           <details class="order">

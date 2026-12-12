@@ -1,3 +1,4 @@
+import { readNative, matchNative } from "./native-rc.mjs";
 import { verifyHandoff } from "./verify-handoff.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,6 @@ function getMeasurement(body, fallback) {
     const setting = body[key] !== undefined ? body[key] : fallback[key];
     if (setting !== undefined) value[key] = setting;
   }
-  validateMeasurement(value);
   return value;
 }
 
@@ -27,7 +27,11 @@ export async function reduceProject(body, work, propose, choose) {
   const custom = typeof body.project === "string" && body.project.trim();
   const sample = Object.hasOwn(cases, body.caseId) ? cases[body.caseId] : cases["mixed-branches"];
   const measurement = getMeasurement(body, custom ? cases["mixed-branches"].measurement : sample.measurement);
-  const imported = custom ? readProject(custom, measurement) : null;
+  const native = custom && /\.cir$/i.test(custom);
+  if ((custom && propose) || (native && choose)) throw new Error("本地工程不发给模型");
+  const imported = custom ? (native ? readNative : readProject)(custom,measurement) : null;
+  if (native) measurement.sweep=imported.sweep;
+  validateMeasurement(measurement);
   if (!imported && [measurement.input, measurement.output].join(",") !== "VIN,VOUT") {
     throw new Error("自建案例使用 VIN 和 VOUT；使用其他网络名时，请载入实际工程");
   }
@@ -35,7 +39,7 @@ export async function reduceProject(body, work, propose, choose) {
   const role = circuitRoles(spec);
   const branches = spec.others ?? [spec.other].filter(Boolean);
   const plan = body.order?.trim().split(/[,，\s]+/).filter(Boolean) ?? [];
-  if ((propose && custom) || ((propose || choose) && plan.length)) {
+  if ((propose || choose) && plan.length) {
     throw new Error("模型运行不能同时指定手工顺序，请使用公开样板");
   }
   const protectedRefs = spec.ladder
@@ -59,6 +63,10 @@ export async function reduceProject(body, work, propose, choose) {
 
   mkdirSync(work);
   const baseline = buildCircuit(spec, work, "original");
+  if (native) {
+    matchNative(imported,baseline);
+    writeFileSync(join(work,"source.cir"),imported.bytes);
+  }
   const original = await simulate(baseline, measurement, work, "original");
   if (original.checks?.some(check => check.status === "invalid")) {
     throw new Error("原工程含失效的参考增益，无法建立可复现的验收基线");
@@ -121,7 +129,7 @@ export async function reduceProject(body, work, propose, choose) {
   if (imported && !imported.unchanged()) throw new Error("导入后来源工程发生变化，请重新读取");
   const report = {
     title: imported?.title ?? sample.title,
-    source: imported ? { type: "imported", stamp: imported.stamp } : { type: "sample" },
+    source: imported ? { type: native ? "spice-ac" : "imported", stamp: imported.stamp } : { type: "sample" },
     planSource: modelTurns.length ? "adaptive" : model ? "model" : plan.length ? "provided" :
       body.strategy === "heuristic" ? "heuristic" : "topology",
     ...(model ? { model } : {}),
