@@ -1,0 +1,414 @@
+const node = id => document.getElementById(id);
+const form = node("configuration");
+const localButton = node("run");
+const modelButton = node("run-model");
+const canvas = node("chart");
+const slider = node("cursor-position");
+const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
+const strategies = { model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
+const palette = {
+  original: "#a7c2ff", trial: "#70e4c9", delta: "#f8c47b", text: "#bacbd8",
+  grid: "#304357", cursor: "#8ea9bb", overflow: "#432c24",
+};
+const frequencies = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
+const waveforms = new Map();
+let active, picture, chartRequest = 0, deltaMode = false, index = 0;
+let plot, frameRequest;
+
+const db = (number, digits = 2) => Number.isFinite(number) ? number.toFixed(digits) + " dB" : "—";
+const hz = number => frequencies.format(number) + " Hz";
+const assign = (id, text) => { node(id).textContent = text; };
+const artifact = (runId, file) => "/api/results/" + runId + "/" + file;
+
+function status(message, error = false) {
+  assign("form-message", message);
+  node("form-message").classList.toggle("error", error);
+}
+
+function notice(message) {
+  assign("result-notice", message);
+  node("result-notice").hidden = !message;
+}
+
+function loadWaveform(runId, file) {
+  if (!waveforms.has(file)) {
+    const request = fetch(artifact(runId, file)).then(async response => {
+      if (!response.ok) throw new Error("波形文件读取失败，请重新选择该记录。");
+      const rows = (await response.text()).trim().split("\n").slice(1).map(line => line.split(",").map(Number));
+      if (rows.length < 2 || rows.some(row => row.length !== 2 || !row.every(Number.isFinite))) {
+        throw new Error("波形采样数据不完整。");
+      }
+      return rows;
+    });
+    waveforms.set(file, request);
+    request.catch(() => { if (waveforms.get(file) === request) waveforms.delete(file); });
+  }
+  return waveforms.get(file);
+}
+
+function niceStep(span, ticks) {
+  const approx = Math.max(span / ticks, 0.000001);
+  const decade = 10 ** Math.floor(Math.log10(approx));
+  return ([1, 2, 2.5, 5, 10].find(step => step * decade >= approx) ?? 10) * decade;
+}
+
+function drawChart() {
+  frameRequest = undefined;
+  if (!picture || canvas.hidden) return;
+  const { original, trial, difference, cutoff, frequency, sweep } = picture;
+  const bounds = canvas.getBoundingClientRect();
+  const w = bounds.width, h = bounds.height, factor = window.devicePixelRatio || 1;
+  if (!w || !h) return;
+  const width = Math.round(w * factor), height = Math.round(h * factor);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(factor, 0, 0, factor, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const box = { left: w < 370 ? 47 : 56, right: w - 18, top: 10, bottom: h - 35 };
+  const first = original[0][0], last = original.at(-1)[0];
+  const limit = deltaMode ? sweep.toleranceDb : cutoff;
+  const data = deltaMode ? difference : [...original, ...trial];
+  const low = deltaMode ? 0 : Math.min(limit, ...data.map(p => p[1]));
+  const high = Math.max(limit, ...data.map(p => p[1]));
+  const step = niceStep(high - low || 1, 5);
+  const bottom = deltaMode ? 0 : Math.floor(low / step) * step;
+  const top = Math.max(bottom + step, Math.ceil(high / step + 0.12) * step);
+  const x = f => box.left + (f - first) / (last - first) * (box.right - box.left);
+  const y = gain => box.bottom - (gain - bottom) / (top - bottom) * (box.bottom - box.top);
+  plot = { ...box, first, last };
+
+  function line(points, color, dash = [], weight = 1) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    points.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (deltaMode && high > limit) {
+    ctx.fillStyle = palette.overflow;
+    ctx.fillRect(box.left, box.top, box.right - box.left, y(limit) - box.top);
+  }
+  ctx.font = "11px ui-monospace, Menlo, monospace";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = palette.text;
+  for (let level = bottom; level <= top + step / 10; level += step) {
+    line([[box.left, y(level)], [box.right, y(level)]], palette.grid);
+    ctx.textAlign = "right";
+    ctx.fillText(frequencies.format(level), box.left - 7, y(level));
+  }
+  const tickCount = w < 325 ? 2 : 4;
+  const unit = first >= 1e6 ? 1000 : 1;
+  for (let tick = 0; tick <= tickCount; tick++) {
+    const f = first + (last - first) * tick / tickCount;
+    line([[x(f), box.top], [x(f), box.bottom]], palette.grid);
+    ctx.textAlign = tick === 0 ? "left" : tick === tickCount ? "right" : "center";
+    ctx.fillText(frequencies.format(f / unit), x(f), box.bottom + 13);
+  }
+  ctx.textAlign = "center";
+  ctx.fillText(unit === 1000 ? "kHz" : "Hz", (box.left + box.right) / 2, h - 7);
+  ctx.save();
+  ctx.translate(9, (box.top + box.bottom) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("dB", 0, 0);
+  ctx.restore();
+
+  line([[box.left, y(limit)], [box.right, y(limit)]], palette.delta, [2, 4], 1.2);
+  line([[x(frequency), box.top], [x(frequency), box.bottom]], palette.grid, [4, 4]);
+  const series = deltaMode ? [[difference, palette.delta, []]] : [[original, palette.original, []], [trial, palette.trial, [5, 4]]];
+  const cursorX = x(original[index][0]);
+  line([[cursorX, box.top], [cursorX, box.bottom]], palette.cursor, [3, 4]);
+  for (const [rows, color, dash] of series) {
+    if (!rows.length) continue;
+    line(rows.map(([f, value]) => [x(f), y(value)]), color, dash, 2.2);
+    const [f, value] = rows[index];
+    ctx.beginPath();
+    ctx.arc(x(f), y(value), 3.6, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+}
+
+function redraw() {
+  if (frameRequest === undefined) frameRequest = requestAnimationFrame(drawChart);
+}
+
+function setCursor(next) {
+  index = next;
+  slider.value = index;
+  const [frequency, original] = picture.original[index];
+  const trial = picture.trial[index]?.[1];
+  const readings = [hz(frequency), "原始 " + db(original, 3)];
+  if (trial !== undefined) readings.push("试删 " + db(trial, 3), "偏差 " + db(Math.abs(original - trial), 3));
+  assign("cursor", readings.join("  /  "));
+  slider.setAttribute("aria-valuetext", readings.join("，"));
+  redraw();
+}
+
+function goToFrequency(frequency) {
+  let nearest = 0;
+  picture.original.forEach(([f], i) => {
+    if (Math.abs(f - frequency) < Math.abs(picture.original[nearest][0] - frequency)) nearest = i;
+  });
+  setCursor(nearest);
+}
+
+function chartMode(showDelta) {
+  deltaMode = showDelta;
+  node("show-gain").setAttribute("aria-pressed", String(!showDelta));
+  node("show-delta").setAttribute("aria-pressed", String(showDelta));
+  node("baseline-legend").hidden = showDelta;
+  node("trial-legend").hidden = showDelta || !picture.trial.length;
+  node("delta-legend").hidden = !showDelta;
+  assign("limit-label", showDelta ? "扫频容差" : "增益下限");
+  canvas.setAttribute("aria-label", showDelta ? "扫频绝对偏差曲线。采样读数见下方。" : "交流增益曲线。采样读数见下方。");
+  redraw();
+}
+
+function renderChecks(step) {
+  const baseline = active.original.checks;
+  node("checks-panel").hidden = !baseline;
+  if (!baseline) return;
+  const selected = step ? step.checks : baseline;
+  const statusLabels = { pass: "通过", fail: "超差", invalid: "参考失效" };
+  const readout = check => check ? db(check.db, 4) + " · " + statusLabels[check.status] : "未复算";
+  assign("checks-note", step ? "试删 " + step.ref + " 后逐项对照原工程。" : "原工程各项实测结果。");
+  const rows = baseline.map((check, index) => {
+    const next = selected?.[index];
+    const row = document.createElement("tr");
+    if (next && check.status !== next.status) row.className = "check-changed";
+    const limit = [check.minDb === undefined ? null : "≥ " + check.minDb,
+      check.maxDb === undefined ? null : "≤ " + check.maxDb].filter(Boolean).join(" / ") + " dB";
+    const reference = baseline.find(item => item.id === check.referenceId);
+    const frequency = hz(check.hz) + (reference ? " 相对 " + hz(reference.hz) : "");
+    const state = next ? statusLabels[check.status] + " → " + statusLabels[next.status] : "—";
+    for (const [i, value] of [check.label + " · " + frequency, limit, readout(check), readout(next), state].entries()) {
+      const cell = document.createElement(i === 0 ? "th" : "td");
+      if (i === 0) cell.scope = "row";
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  });
+  node("checks-rows").replaceChildren(...rows);
+}
+
+async function selectStep(step) {
+  const request = ++chartRequest;
+  const report = active;
+  try {
+    const [original, trial] = await Promise.all([
+      loadWaveform(report.id, "original-waveform.csv"),
+      step?.waveform ? loadWaveform(report.id, step.waveform) : [],
+    ]);
+    if (request !== chartRequest) return;
+    renderChecks(step);
+    if (trial.length && (original.length !== trial.length || original.some(([f], i) => f !== trial[i][0]))) {
+      throw new Error("两条波形的采样频点不一致。");
+    }
+    const difference = trial.map(([f, value], i) => [f, Math.abs(original[i][1] - value)]);
+    const sweep = step?.sweep;
+    picture = { original, trial, difference, cutoff: report.measurement.minDb, frequency: report.measurement.hz, sweep };
+    document.querySelectorAll(".trace-row").forEach(row => row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
+    const detail = sweep
+      ? sweep.samples + " 点最大偏差 " + db(sweep.maxDeviationDb, 3) + " @ " + hz(sweep.atHz) + "（容差 " + db(sweep.toleranceDb) + "）"
+      : step?.reason ?? "基线实测曲线";
+    assign("graph-note", (step ? step.ref + " · " : "") + detail);
+    node("chart-placeholder").hidden = true;
+    canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = false;
+    node("show-delta").disabled = !sweep;
+    node("jump-peak").hidden = !sweep;
+    node("candidate-csv").hidden = !step?.waveform;
+    if (step?.waveform) node("candidate-csv").href = artifact(report.id, step.waveform);
+    slider.max = original.length - 1;
+    slider.disabled = false;
+    chartMode(deltaMode && Boolean(sweep));
+    goToFrequency(sweep && !sweep.passed ? sweep.atHz : picture.frequency);
+  } catch (error) {
+    if (request !== chartRequest) return;
+    if (!picture) {
+      assign("chart-placeholder", "波形读取失败。请从试删记录重新选择，或下载完整证据查看原始文件。");
+    }
+    status(error.message, true);
+  }
+}
+
+function traceRow(step, original) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "trace-row";
+  row.dataset.ref = step?.ref ?? "";
+  row.setAttribute("aria-pressed", "false");
+  const heading = document.createElement("span");
+  const title = document.createElement("b");
+  title.className = "trace-ref";
+  title.textContent = step?.ref ?? "基线";
+  heading.append(title);
+  if (step) {
+    const tag = document.createElement("span");
+    tag.className = "status " + step.decision;
+    tag.textContent = labels[step.decision];
+    heading.append(tag);
+  }
+  const gain = document.createElement("span");
+  gain.className = "trace-gain";
+  gain.textContent = db(step ? step.db : original.db);
+  row.append(heading, gain);
+  if (step) {
+    const reason = document.createElement("span");
+    reason.className = "trace-reason";
+    reason.textContent = step.reason;
+    row.append(reason);
+  }
+  row.addEventListener("click", () => selectStep(step));
+  return row;
+}
+
+function renderReport() {
+  const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
+  assign("report-title", title);
+  assign("report-subtitle", (comparison || source.type === "sample" ? "自建样板" : "导入工程") + " · " + hz(measurement.hz) +
+    " · 增益下限 " + db(measurement.minDb) + (steps.length ? " · " + strategies[planSource] : ""));
+  assign("baseline-value", db(original.db));
+  assign("selected-value", db(current.db));
+  assign("part-count", baseline.parts.length + " → " + finalPartCount);
+  const decision = node("decision");
+  decision.className = "decision" + (!original.failed ? " neutral" : accepted.length ? "" : " warning");
+  assign("verdict", !original.failed ? "基线已经达标" : accepted.length ? "可保留精简版" : "保留原工程");
+  assign("verdict-note", !original.failed ? "无需启动试删" : accepted.length ? "删去 " + accepted.join("、") + " 后仍可复现超限" :
+    steps.length ? "本轮候选均未获接受" : "未识别到可试删支路");
+
+  for (const [link, file] of [["download", "project.zip"], ["evidence-link", "evidence.zip"],
+    ["report-link", "result.json"], ["baseline-csv", "original-waveform.csv"]]) node(link).href = artifact(id, file);
+  node("summary").hidden = node("report-actions").hidden = node("trace-note").hidden = node("data-links").hidden = false;
+  node("model-trace").hidden = !model && !modelTurns;
+  node("model-trace").open = false;
+  for (const id of ["model-reason", "model-input", "model-output"]) node(id).hidden = !model;
+  node("model-turns").hidden = !modelTurns;
+  if (model) {
+    assign("model-name", model.name + " · 查看模型提议");
+    assign("model-reason", "模型原话：" + model.reason);
+    node("model-input").href = artifact(id, "model-input.txt");
+    node("model-output").href = artifact(id, "model-reply.json");
+  }
+  if (modelTurns) {
+    assign("model-name", modelTurns[0].name + " · 查看各轮提议");
+    node("model-turns").replaceChildren(...modelTurns.map((turn, index) => {
+      const line = document.createElement("li");
+      line.textContent = (turn.ref || "停止试删") + " · " + turn.reason + " ";
+      for (const [label, suffix] of [["本轮输入", "input.txt"], ["原始回复", "reply.json"]]) {
+        const link = document.createElement("a");
+        link.textContent = label;
+        link.href = artifact(id, "model-turn-" + (index + 1) + "-" + suffix);
+        line.append(link);
+      }
+      return line;
+    }));
+  }
+  node("comparison").hidden = !comparison;
+  node("checks-panel").hidden = true;
+  if (comparison) {
+    assign("comparison-note", "每种策略最多试删 " + comparison.trialBudget + " 次。复算次数包含基线，交接复验单独执行。");
+    node("comparison-json").href = artifact(id, "comparison.json");
+    node("comparison-rows").replaceChildren(...comparison.outcomes.map(result => {
+      const row = document.createElement("tr");
+      for (const [index, text] of [strategies[result.strategy], result.initialParts + " → " + result.finalParts,
+        String(result.simulations), db(result.maxDeviationDb, 3), result.reproduced ? "一致" : "不一致"].entries()) {
+        const cell = document.createElement(index === 0 ? "th" : "td");
+        if (index === 0) cell.scope = "row";
+        cell.textContent = text;
+        row.append(cell);
+      }
+      return row;
+    }));
+  }
+
+  const list = node("steps");
+  list.className = "trace-group";
+  list.replaceChildren(...[null, ...steps].map(step => traceRow(step, original)));
+  picture = undefined;
+  waveforms.clear();
+  deltaMode = false;
+  canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
+  assign("chart-placeholder", "正在读取波形");
+  node("chart-placeholder").hidden = false;
+  selectStep(steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
+}
+
+function switchSource() {
+  const imported = form.elements.source.value === "import";
+  node("sample-control").hidden = node("model-control").hidden = imported;
+  node("project-control").hidden = !imported;
+  form.elements.project.required = imported;
+  localButton.classList.toggle("primary", imported);
+  localButton.classList.toggle("secondary", !imported);
+}
+
+form.addEventListener("change", switchSource);
+form.elements.caseId.addEventListener("change", event => {
+  form.elements.minDb.value = event.currentTarget.selectedOptions[0].dataset.minDb ?? "-18";
+});
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (localButton.disabled) return;
+  const fields = Object.fromEntries(new FormData(form));
+  const useModel = event.submitter === modelButton;
+  if (useModel && fields.order.trim()) {
+    status("请清空手工试删顺序，或选择运行本机复验。", true);
+    return;
+  }
+  localButton.disabled = modelButton.disabled = node("parameters").disabled = true;
+  form.setAttribute("aria-busy", "true");
+  status(useModel ? "正在复算基线并请求模型提出试删计划…" : "正在重建工程并复算波形…");
+  notice(active ? "新一轮复验正在运行。当前显示的是上一次结果。" : "");
+  if (!active) assign("chart-placeholder", "正在生成实测曲线");
+  try {
+    const extra = fields.acceptance.trim() ? JSON.parse(fields.acceptance) : {};
+    if (!extra || typeof extra !== "object" || Array.isArray(extra) ||
+        Object.keys(extra).some(key => key !== "sweep" && key !== "checks")) {
+      throw new Error("验收配置 JSON 仅接受 sweep 和 checks。");
+    }
+    const response = await fetch("/api/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId: fields.caseId, project: fields.source === "import" ? fields.project : undefined,
+        strategy: useModel ? "model" : undefined,
+        input: fields.input, output: fields.output, order: fields.order,
+        hz: Number(fields.hz), minDb: Number(fields.minDb), toleranceDb: Number(fields.toleranceDb),
+        ...extra,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "运行失败");
+    active = data;
+    renderReport();
+    notice("");
+    status(useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
+  } catch (error) {
+    status(error.message, true);
+    notice(active ? "本轮复验失败：" + error.message + "。当前显示的是上一次结果。" : "");
+    if (!active) assign("chart-placeholder", "复验失败：" + error.message);
+  } finally {
+    localButton.disabled = modelButton.disabled = node("parameters").disabled = false;
+    form.setAttribute("aria-busy", "false");
+  }
+});
+
+new ResizeObserver(redraw).observe(canvas);
+for (const type of ["pointermove", "pointerdown"]) canvas.addEventListener(type, event => {
+  if (!picture || !plot || (type === "pointermove" && event.pointerType !== "mouse")) return;
+  const ratio = Math.max(0, Math.min(1, (event.offsetX - plot.left) / (plot.right - plot.left)));
+  goToFrequency(plot.first + (plot.last - plot.first) * ratio);
+});
+slider.addEventListener("input", () => setCursor(Number(slider.value)));
+node("jump-test").addEventListener("click", () => goToFrequency(picture.frequency));
+node("jump-peak").addEventListener("click", () => goToFrequency(picture.sweep.atHz));
+node("show-gain").addEventListener("click", () => chartMode(false));
+node("show-delta").addEventListener("click", () => chartMode(true));
+switchSource();
+form.requestSubmit(localButton);

@@ -1,0 +1,5 @@
+{
+  "vendor": "OpenAI",
+  "model": "gpt-6.2-sol",
+  "host": "codex-cli 0.158.0"
+}

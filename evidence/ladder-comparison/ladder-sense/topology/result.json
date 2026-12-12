@@ -1,0 +1,167 @@
+{
+  "title": "fixture",
+  "source": {
+    "type": "imported",
+    "stamp": {
+      "project": "0a8c4e93975bb5e3ae5aee764b877c0d2b3079abb4839437ae61d561792eb673",
+      "schematic": "4cab8107e5ecac175b5cae10c803ec543e6c93ea11ca74b579f7bfd61c0ff373"
+    }
+  },
+  "planSource": "topology",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -60,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "f160c1661195a03412a5cc6ba409f526474dc4640ce8dd806737b2d7a9726a6b",
+    "parts": [
+      {
+        "ref": "R32",
+        "pins": [
+          "VIN",
+          "STAGE1"
+        ],
+        "value": "47000"
+      },
+      {
+        "ref": "R9",
+        "pins": [
+          "STAGE1",
+          "VOUT"
+        ],
+        "value": "68000"
+      },
+      {
+        "ref": "R71",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "82000"
+      },
+      {
+        "ref": "C3",
+        "pins": [
+          "STAGE1",
+          "GND"
+        ],
+        "value": "1e-9"
+      },
+      {
+        "ref": "R27",
+        "pins": [
+          "STAGE1",
+          "GND"
+        ],
+        "value": "470000"
+      },
+      {
+        "ref": "R8",
+        "pins": [
+          "STAGE1",
+          "GND"
+        ],
+        "value": "12000"
+      },
+      {
+        "ref": "C18",
+        "pins": [
+          "GND",
+          "VOUT"
+        ],
+        "value": "4.7e-7"
+      },
+      {
+        "ref": "R16",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "220000"
+      },
+      {
+        "ref": "R5",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "150000"
+      }
+    ],
+    "pinCount": 20
+  },
+  "original": {
+    "db": -61.1973433936401,
+    "failed": true,
+    "deckSha256": "50a72fa93ac35aae99fdacae206aeafe189c851a3ffb384ae9ad5dcb717c3431",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -61.197205239967836,
+    "failed": true,
+    "deckSha256": "4907dc5d11b4d57ac8e59adc96417645c4612189cc8ae1e6e083fb12a360f28b",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-2/trial-2.eprj3",
+  "steps": [
+    {
+      "ref": "R71",
+      "decision": "accepted",
+      "db": -61.1973433936401,
+      "delta": 0,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R5",
+      "decision": "accepted",
+      "db": -61.197205239967836,
+      "delta": 0.00013815367226044373,
+      "sweep": {
+        "maxDeviationDb": 0.0005524356431507726,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    },
+    {
+      "ref": "R8",
+      "decision": "rejected",
+      "db": -51.23774592789122,
+      "delta": 9.959597465748878,
+      "sweep": {
+        "maxDeviationDb": 10.038495332507757,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": false
+      },
+      "reason": "原有超限消失，保留该支路",
+      "project": "trial-3/trial-3.eprj3",
+      "waveform": "trial-3-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R71",
+    "R5"
+  ],
+  "budget": 3,
+  "simulations": 4,
+  "finalPartCount": 7
+}

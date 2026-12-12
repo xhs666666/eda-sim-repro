@@ -1,0 +1,156 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { zipSync } from "fflate";
+import { reduceProject } from "./reduce.mjs";
+import { proposeSample } from "./studio-model.mjs";
+import { cases } from "./cases.mjs";
+import { compareLadder } from "./ladder-bench.mjs";
+import { buildEvidenceManifest } from "./verify-handoff.mjs";
+
+const root = dirname(fileURLToPath(import.meta.url));
+const runs = join(root, "runs", "studio");
+mkdirSync(runs, { recursive: true });
+const port = Number(process.env.REPRO_STUDIO_PORT ?? 4317);
+const allowedHost = `127.0.0.1:${port}`;
+const assets = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/studio.css": ["studio.css", "text/css; charset=utf-8"],
+  "/studio.js": ["studio.js", "text/javascript; charset=utf-8"],
+};
+let active = false;
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers });
+  res.end(body);
+}
+const json = (res, status, data) => send(res, status, JSON.stringify(data), { "Content-Type": "application/json; charset=utf-8" });
+
+async function readInput(req) {
+  let buffer = "";
+  for await (const chunk of req) {
+    buffer += chunk;
+    if (Buffer.byteLength(buffer) > 8192) throw new Error("请求内容超过可处理长度");
+  }
+  const input = JSON.parse(buffer);
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("需要有效的运行参数");
+  for (const field of ["project", "caseId", "input", "output", "order"]) {
+    if (input[field] !== undefined && typeof input[field] !== "string") throw new Error(`参数格式无效 ${field}`);
+  }
+  return input;
+}
+
+function projectFiles(folder, prefix) {
+  const tree = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && /\.(eprj3|esch2|ecfg|evar)$/i.test(entry.name));
+  return Object.fromEntries(tree.map(entry => {
+    const path = join(entry.parentPath, entry.name);
+    return [prefix + "/" + relative(folder, path).replaceAll("\\", "/"), readFileSync(path)];
+  }));
+}
+
+function sendZip(res, files, name) {
+  return send(res, 200, Buffer.from(zipSync(files)), {
+    "Content-Type": "application/zip",
+    "Content-Disposition": 'attachment; filename="' + name + '"',
+  });
+}
+
+function artifact(res, id, file) {
+  const root = join(runs, id);
+  const comparisonPath = join(root, "comparison.json");
+  const comparison = existsSync(comparisonPath) ? JSON.parse(readFileSync(comparisonPath, "utf8")) : null;
+  const dir = comparison ? join(root, comparison.outcomes.at(-1).strategy) : root;
+  if (file === "comparison.json" && comparison) return json(res, 200, comparison);
+  const modelTurn = /^model-turn-[1-6]-(?:input\.txt|reply\.json)$/;
+  if (file === "evidence.zip") {
+    const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    const files = {};
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const name = entry.name;
+      if (entry.isDirectory() && /^(original|trial-[1-6])$/.test(name)) {
+        Object.assign(files, projectFiles(join(dir, name), name));
+      }
+      if (entry.isFile() && (/^(original|handoff|trial-[1-6])(?:\.cir|-readback\.json|-waveform\.csv)$/.test(name) || modelTurn.test(name) ||
+        ["result.json", "model-input.txt", "model-reply.json"].includes(name))) {
+        files[name] = readFileSync(join(dir, name));
+      }
+    }
+    if (comparison) {
+      files["comparison.json"] = readFileSync(comparisonPath);
+      Object.assign(files, projectFiles(join(root, "fixture"), "fixture"));
+      for (const name of ["topology", "heuristic"]) {
+        files["comparison/" + name + ".json"] = readFileSync(join(root, name, "result.json"));
+      }
+    }
+    files["README.txt"] = Buffer.from([
+      "嘉立创 EDA 仿真复验证据",
+      "保留工程 " + report.selected,
+      "result.json 记录验收条件、候选和判定。",
+      "各工程附对应的网表、逐脚回读和实测扫频 CSV。",
+      "在参赛源码目录安装依赖，再运行 node verify-handoff.mjs <证据解压目录>。",
+      "manifest.json 供交接时核对文件字节。",
+    ].join("\n") + "\n");
+    files["manifest.json"] = buildEvidenceManifest(files);
+    return sendZip(res, files, "reproduction-evidence.zip");
+  }
+  if (file === "project.zip") {
+    const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    if (!/^(original|trial-[1-6])\/(original|trial-[1-6])\.eprj3$/.test(report.selected)) {
+      throw new Error("无法定位保存的工程");
+    }
+    return sendZip(res, projectFiles(join(dir, dirname(report.selected)), "reproduction"), "reproduction.zip");
+  }
+  if (file === "model-input.txt" || (modelTurn.test(file) && file.endsWith(".txt"))) {
+    return send(res, 200, readFileSync(join(dir, file)), { "Content-Type": "text/plain; charset=utf-8" });
+  }
+  if (["result.json", "model-reply.json"].includes(file) || modelTurn.test(file) || /^(original|trial-[1-6])-waveform\.csv$/.test(file)) {
+    return send(res, 200, readFileSync(join(dir, file)), {
+      "Content-Type": file.endsWith(".json") ? "application/json" : "text/csv; charset=utf-8",
+    });
+  }
+  return json(res, 404, { error: "没有这个结果文件" });
+}
+
+createServer(async (req, res) => {
+  if (req.headers.host !== allowedHost) return json(res, 403, { error: "请使用本机工作台地址" });
+  const route = new URL(req.url, `http://${allowedHost}`).pathname;
+  try {
+    if (req.method === "POST" && route === "/api/run") {
+      if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||
+          !req.headers["content-type"]?.startsWith("application/json")) {
+        return json(res, 403, { error: "请在本机工作台发起复验" });
+      }
+      if (active) return json(res, 409, { error: "已有任务运行，请在完成后重试" });
+      active = true;
+      try {
+        const id = randomUUID();
+        const input = await readInput(req);
+        const path = join(runs, id);
+        const live = input.strategy === "model";
+        if (!input.project && !input.order?.trim() && Object.hasOwn(cases, input.caseId) && cases[input.caseId].ladder) {
+          const { comparison, report } = await compareLadder({
+            mode: live ? "live" : "rules", target: path, caseId: input.caseId, settings: input,
+          });
+          return json(res, 200, { id, ...report, comparison });
+        }
+        const result = await reduceProject(input, path, live ? proposeSample : undefined);
+        return json(res, 200, { id, ...result });
+      } finally {
+        active = false;
+      }
+    }
+    if (req.method === "GET" && Object.hasOwn(assets, route)) {
+      const [file, type] = assets[route];
+      return send(res, 200, readFileSync(join(root, "web", file)), { "Content-Type": type });
+    }
+    const match = route.match(/^\/api\/results\/([a-f0-9-]{36})\/([\w.-]+)$/);
+    if (req.method === "GET" && match) return artifact(res, match[1], match[2]);
+    return json(res, 404, { error: "此页面不存在" });
+  } catch (error) {
+    const message = error.code === "ENOENT" ? "找不到工程或结果文件，请核对路径" : error.message;
+    return json(res, 422, { error: message });
+  }
+}).listen(port, "127.0.0.1", () => console.log(`仿真复现工作台 http://${allowedHost}`));

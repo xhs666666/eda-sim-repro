@@ -1,0 +1,12 @@
+{
+  "browser": "Chrome",
+  "checks": [
+    "live model",
+    "prompt and reply",
+    "mobile",
+    "sample-only model button",
+    "201-point sweep rejects",
+    "project ZIP downloads"
+  ],
+  "date": "2026-12-10"
+}

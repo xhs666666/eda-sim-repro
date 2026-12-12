@@ -1,0 +1,132 @@
+{
+  "project": "original/original.eprj3",
+  "schematicSha256": "09e24b7a74b73014389775577bf2c1c2257de9c6af88cda0f04300cddbc905eb",
+  "parts": [
+    {
+      "ref": "R1",
+      "pins": [
+        "VIN",
+        "VOUT"
+      ],
+      "value": "10000"
+    },
+    {
+      "ref": "C1",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "1.0000000000000001e-7"
+    },
+    {
+      "ref": "R2",
+      "pins": [
+        "VIN",
+        "GND"
+      ],
+      "value": "10000"
+    },
+    {
+      "ref": "R3",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "1000"
+    }
+  ],
+  "pinCount": 10,
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        {
+          "ref": "C1",
+          "num": "2",
+          "name": "2",
+          "x": 640,
+          "y": 200
+        },
+        {
+          "ref": "R2",
+          "num": "2",
+          "name": "2",
+          "x": 270,
+          "y": 200
+        },
+        {
+          "ref": "R3",
+          "num": "2",
+          "name": "2",
+          "x": 790,
+          "y": 200
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "VIN",
+      "pins": [
+        {
+          "ref": "J1",
+          "num": "1",
+          "name": "VIN",
+          "x": 170,
+          "y": 320
+        },
+        {
+          "ref": "R1",
+          "num": "1",
+          "name": "1",
+          "x": 460,
+          "y": 320
+        },
+        {
+          "ref": "R2",
+          "num": "1",
+          "name": "1",
+          "x": 270,
+          "y": 240
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "VOUT",
+      "pins": [
+        {
+          "ref": "R1",
+          "num": "2",
+          "name": "2",
+          "x": 500,
+          "y": 320
+        },
+        {
+          "ref": "C1",
+          "num": "1",
+          "name": "1",
+          "x": 640,
+          "y": 240
+        },
+        {
+          "ref": "J2",
+          "num": "1",
+          "name": "VOUT",
+          "x": 1060,
+          "y": 320
+        },
+        {
+          "ref": "R3",
+          "num": "1",
+          "name": "1",
+          "x": 790,
+          "y": 240
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    }
+  ]
+}

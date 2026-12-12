@@ -1,0 +1,33 @@
+{
+  "verified": true,
+  "manifestFilesVerified": 39,
+  "selected": "trial-3/trial-3.eprj3",
+  "removed": [
+    "R71",
+    "R16"
+  ],
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -60,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "db": -61.1973433936401,
+    "failed": true,
+    "passives": 9
+  },
+  "handoff": {
+    "db": -61.1972443972965,
+    "failed": true,
+    "passives": 7
+  },
+  "sweep": {
+    "maxDeviationDb": 0.00039585501254180144,
+    "atHz": 500,
+    "samples": 201,
+    "toleranceDb": 0.1,
+    "passed": true
+  }
+}

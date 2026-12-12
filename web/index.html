@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d2e">
+  <title>仿真复现工作台</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+  <a class="skip" href="#results">跳到复验结果</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 17h6l3-8 5 14 3-6h7"/></svg></span>
+      <div><strong>仿真复现工作台</strong><small>嘉立创 EDA 交流仿真</small></div>
+    </div>
+    <div class="header-side">
+      <span class="runtime"><i></i>本机运行 <span class="runtime-engine">/ ngspice</span></span>
+      <a class="mobile-settings" href="#configuration">复验设置</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="control" aria-label="复验设置">
+      <form id="configuration" tabindex="-1">
+        <h2>复验设置</h2>
+        <fieldset id="parameters">
+          <legend class="sr-only">工程和验收参数</legend>
+          <fieldset class="source-picker">
+            <legend>工程来源</legend>
+            <div class="segmented">
+              <label><input type="radio" name="source" value="sample" checked><span>示例工程</span></label>
+              <label><input type="radio" name="source" value="import"><span>本地工程</span></label>
+            </div>
+          </fieldset>
+          <label class="field" id="sample-control">验收案例
+            <select name="caseId">
+              <option value="mixed-branches">可删旁路与必要负载</option>
+              <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
+              <option value="ladder-sense" data-min-db="-60">高阻采集 · 级间负载</option>
+              <option value="ladder-loads" data-min-db="-25">两级滤波 · 多支路</option>
+              <option value="band-drift" data-min-db="-16">单点近似，扫频变化</option>
+              <option value="remove-branch">无关旁路可以去掉</option>
+              <option value="keep-load">必要负载必须保留</option>
+              <option value="lost-measurement">保护主信号通路</option>
+            </select>
+          </label>
+          <label class="field" id="project-control" hidden>.eprj3 文件完整路径
+            <input name="project" placeholder="/path/to/project.eprj3" autocomplete="off" spellcheck="false">
+            <small>支持带 sch 目录的单页、一到三级无源 RC 梯形滤波器。</small>
+          </label>
+
+          <div class="control-divider"></div>
+          <h3>验收条件</h3>
+          <div class="pair">
+            <label class="field">输入网<input name="input" value="VIN" spellcheck="false" required></label>
+            <label class="field">输出网<input name="output" value="VOUT" spellcheck="false" required></label>
+          </div>
+          <label class="field">测试频率 <span class="unit-field"><input name="hz" type="number" min="1" max="100000000" value="1000" required><span>Hz</span></span></label>
+          <div class="pair">
+            <label class="field">增益下限 <span class="unit-field"><input name="minDb" type="number" step="0.1" min="-200" max="30" value="-18" required><span>dB</span></span></label>
+            <label class="field">扫频容差 <span class="unit-field"><input name="toleranceDb" type="number" step="0.01" min="0" max="20" value="0.1" required><span>dB</span></span></label>
+          </div>
+          <details class="order">
+            <summary>自定义扫频和验收项</summary>
+            <label class="field">验收配置 JSON
+              <textarea name="acceptance" rows="4" spellcheck="false" placeholder='{"sweep":{"startHz":500,"stopHz":1500,"points":201}}'></textarea>
+              <small>可填写 sweep 和 checks。附加验收频率须落在实际采样网格上。</small>
+            </label>
+          </details>
+          <details class="order"><summary>指定试删顺序</summary>
+            <label class="field">元件位号 <input name="order" placeholder="R2, R3" autocomplete="off" spellcheck="false"><small>留空时按拓扑选择候选。</small></label>
+          </details>
+        </fieldset>
+        <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
+        <div id="model-control" class="model-control">
+          <button class="button primary" id="run-model" type="submit">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15" r="1.7"/></svg>
+            用 AI 试删并复算
+          </button>
+          <small>通过已登录的 Codex CLI 发送当前自建样板的拓扑及验收数据。</small>
+        </div>
+        <p id="form-message" class="form-message" role="status"></p>
+      </form>
+    </aside>
+
+    <main id="results" tabindex="-1">
+      <header class="report-head">
+        <div><h1 id="report-title">复验结果</h1><p id="report-subtitle">用扫频确认缩小后的工程仍能复现原有超限。</p></div>
+        <div class="report-actions" id="report-actions" hidden>
+          <a id="download" class="button secondary">复现工程 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
+          <a id="evidence-link" class="button secondary">完整证据 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
+        </div>
+      </header>
+      <p id="result-notice" class="result-notice" role="status" hidden></p>
+
+      <section id="summary" class="summary" aria-label="复验摘要" hidden>
+        <div class="decision" id="decision">
+          <span>复验结论</span><strong id="verdict"></strong><small id="verdict-note"></small>
+        </div>
+        <dl>
+          <div><dt>原始增益</dt><dd id="baseline-value"></dd></div>
+          <div><dt>保留版增益</dt><dd id="selected-value"></dd></div>
+          <div><dt>阻容器件</dt><dd id="part-count"></dd></div>
+        </dl>
+      </section>
+
+      <div class="workspace">
+        <section class="graph-panel" aria-labelledby="chart-heading">
+          <header class="graph-heading">
+            <div><h2 id="chart-heading">交流扫频</h2><p id="graph-note">复验完成后显示实测曲线。</p></div>
+            <div id="chart-modes" class="chart-modes" role="group" aria-label="图表视图" hidden>
+              <button id="show-gain" type="button" aria-pressed="true">增益</button>
+              <button id="show-delta" type="button" aria-pressed="false">偏差</button>
+            </div>
+          </header>
+          <div id="legend" class="legend" hidden>
+            <span id="baseline-legend"><i class="baseline"></i>原始工程</span>
+            <span id="trial-legend"><i class="trial"></i>试删工程</span>
+            <span id="delta-legend" hidden><i class="delta"></i>绝对偏差</span>
+            <span><i class="limit"></i><span id="limit-label">增益下限</span></span>
+          </div>
+          <div id="chart-frame" class="chart-frame">
+            <div id="chart-placeholder" class="empty">正在准备复验</div>
+            <canvas id="chart" role="img" hidden aria-label="交流增益曲线。采样读数见下方。"></canvas>
+          </div>
+          <div class="chart-controls" id="chart-controls" hidden>
+            <div class="cursor-tools">
+              <label for="cursor-position">频点游标</label>
+              <input id="cursor-position" type="range" min="0" max="0" value="0" aria-describedby="cursor">
+              <div class="jump-tools">
+                <button class="quiet" id="jump-test" type="button">验收频点</button>
+                <button class="quiet" id="jump-peak" type="button" hidden>最大偏差</button>
+              </div>
+            </div>
+            <output id="cursor" class="cursor" for="cursor-position"></output>
+          </div>
+        </section>
+
+        <section class="trace-panel" aria-labelledby="trace-heading">
+          <header class="trace-heading"><h2 id="trace-heading">试删记录</h2><p id="trace-note" hidden>选择记录以检查对应曲线。</p></header>
+          <div id="steps" class="trace-empty" role="group" aria-label="选择波形对应的工程">等待复验结果</div>
+          <details id="model-trace" class="model-trace" hidden>
+            <summary id="model-name">查看模型提议</summary>
+            <p id="model-reason"></p>
+            <a id="model-input">模型输入</a>
+            <a id="model-output">原始回复</a>
+            <ol id="model-turns" hidden></ol>
+          </details>
+          <div id="data-links" class="data-links" hidden>
+            <a id="report-link">结果 JSON</a>
+            <a id="baseline-csv" download>原始 CSV</a>
+            <a id="candidate-csv" download hidden>候选 CSV</a>
+          </div>
+        </section>
+      </div>
+      <section id="checks-panel" class="trace-panel comparison" aria-labelledby="checks-title" hidden>
+        <header class="trace-heading">
+          <h2 id="checks-title">逐项验收对照</h2>
+          <p id="checks-note"></p>
+        </header>
+        <div class="comparison-scroll" tabindex="0" aria-label="逐项验收对照表">
+          <table>
+            <thead><tr><th scope="col">验收项</th><th scope="col">限值</th><th scope="col">原始读数</th><th scope="col">当前读数</th><th scope="col">状态变化</th></tr></thead>
+            <tbody id="checks-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="comparison" class="trace-panel comparison" aria-labelledby="comparison-title" hidden>
+        <header class="trace-heading">
+          <h2 id="comparison-title">同工程策略对照</h2>
+          <p id="comparison-note"></p>
+        </header>
+        <div class="comparison-scroll" tabindex="0" aria-label="策略对照表">
+          <table>
+            <thead><tr><th scope="col">策略</th><th scope="col">阻容器件</th><th scope="col">复算次数</th><th scope="col">最大偏差</th><th scope="col">交接复算</th></tr></thead>
+            <tbody id="comparison-rows"></tbody>
+          </table>
+        </div>
+        <a id="comparison-json" class="comparison-link">对照 JSON</a>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

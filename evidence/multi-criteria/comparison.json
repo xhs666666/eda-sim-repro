@@ -1,0 +1,352 @@
+{
+  "mode": "live",
+  "caseId": "ladder-criteria",
+  "source": {
+    "stamp": {
+      "project": "689066e5769ab0b3c84a1e223f8418f63147e4003225d86ac9b241ab0ec7edce",
+      "schematic": "6fabcab38831dbc555f307d33f2cae1864036cedbb006469c9facdce9ca16ade"
+    },
+    "deck": "9f26a75d6a8a1534c5f5f56e24dc8bf22570decbcca291434709be3d70766b5c"
+  },
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -25,
+    "toleranceDb": 0.1,
+    "checks": [
+      {
+        "id": "passband",
+        "label": "低频参考增益",
+        "kind": "gain",
+        "hz": 500,
+        "minDb": -20
+      },
+      {
+        "id": "shape",
+        "label": "相对增益下限",
+        "kind": "relative",
+        "hz": 1500,
+        "referenceId": "passband",
+        "minDb": -11.665
+      }
+    ]
+  },
+  "trialBudget": 3,
+  "outcomes": [
+    {
+      "strategy": "topology",
+      "accepted": [
+        "R38"
+      ],
+      "initialParts": 9,
+      "finalParts": 8,
+      "attempts": 3,
+      "simulations": 4,
+      "originalDb": -25.610300599589337,
+      "finalDb": -25.610300599589337,
+      "maxDeviationDb": 0,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R38",
+          "decision": "accepted",
+          "maxDeviationDb": 0,
+          "changedChecks": []
+        },
+        {
+          "ref": "R7",
+          "decision": "rejected",
+          "maxDeviationDb": 0.856818016952797,
+          "changedChecks": [
+            {
+              "id": "shape",
+              "label": "相对增益下限",
+              "before": "pass",
+              "after": "fail"
+            }
+          ]
+        },
+        {
+          "ref": "R19",
+          "decision": "rejected",
+          "maxDeviationDb": 3.5626106291140136,
+          "changedChecks": [
+            {
+              "id": "primary",
+              "label": "主验收频点",
+              "before": "fail",
+              "after": "pass"
+            },
+            {
+              "id": "shape",
+              "label": "相对增益下限",
+              "before": "pass",
+              "after": "fail"
+            }
+          ]
+        }
+      ],
+      "beforeChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ],
+      "handoffChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ]
+    },
+    {
+      "strategy": "heuristic",
+      "accepted": [
+        "R38"
+      ],
+      "initialParts": 9,
+      "finalParts": 8,
+      "attempts": 3,
+      "simulations": 4,
+      "originalDb": -25.610300599589337,
+      "finalDb": -25.610300599589337,
+      "maxDeviationDb": 0,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R38",
+          "decision": "accepted",
+          "maxDeviationDb": 0,
+          "changedChecks": []
+        },
+        {
+          "ref": "R41",
+          "decision": "rejected",
+          "maxDeviationDb": 0.027106995688995994,
+          "changedChecks": [
+            {
+              "id": "shape",
+              "label": "相对增益下限",
+              "before": "pass",
+              "after": "fail"
+            }
+          ]
+        },
+        {
+          "ref": "R65",
+          "decision": "rejected",
+          "maxDeviationDb": 0.038039595733113885,
+          "changedChecks": [
+            {
+              "id": "shape",
+              "label": "相对增益下限",
+              "before": "pass",
+              "after": "fail"
+            }
+          ]
+        }
+      ],
+      "beforeChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ],
+      "handoffChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ]
+    },
+    {
+      "strategy": "adaptive",
+      "accepted": [
+        "R38"
+      ],
+      "initialParts": 9,
+      "finalParts": 8,
+      "attempts": 1,
+      "simulations": 2,
+      "originalDb": -25.610300599589337,
+      "finalDb": -25.610300599589337,
+      "maxDeviationDb": 0,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R38",
+          "decision": "accepted",
+          "maxDeviationDb": 0,
+          "changedChecks": []
+        }
+      ],
+      "beforeChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ],
+      "handoffChecks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ],
+      "model": "gpt-6.2-sol"
+    }
+  ]
+}

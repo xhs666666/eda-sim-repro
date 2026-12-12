@@ -1,0 +1,89 @@
+{
+  "case": "band-drift",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -16,
+    "toleranceDb": 0.1
+  },
+  "trial": "R2",
+  "origin": "ngspice on a deck derived from the saved .eprj3 schematic",
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "1fc622f3937ba69ebbd4a9cbed395ec438fbef8edb266259d86ed431a97a034b",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "30000"
+      }
+    ],
+    "pinCount": 8
+  },
+  "original": {
+    "db": -16.154891751463378,
+    "failed": true,
+    "deckSha256": "a90850ded07dd54c615550fe3fbf0ad011dab3346aadd88a015b2e36c41498bd",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "decision": "rejected",
+  "selected": "original/original.eprj3",
+  "reason": "The sweep changed by more than the allowed tolerance",
+  "candidate": {
+    "project": "trial/trial.eprj3",
+    "schematicSha256": "eaf522f7d08c5d75b96d80dc3e2ef3bbe56477d1bca1c6d163b4142256abeb74",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      }
+    ],
+    "pinCount": 6
+  },
+  "reproduced": {
+    "db": -16.072235265805517,
+    "failed": true,
+    "deckSha256": "89d19d778acde8c16e5e20b1182aefb0594957eec0e8e6edc9811d7b8ce3e09b",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "comparable": false,
+  "sweep": {
+    "maxDeviationDb": 0.3001458772074379,
+    "atHz": 500,
+    "samples": 201,
+    "toleranceDb": 0.1,
+    "passed": false
+  }
+}

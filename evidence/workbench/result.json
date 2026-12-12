@@ -1,0 +1,94 @@
+{
+  "title": "original",
+  "source": {
+    "type": "imported",
+    "stamp": {
+      "project": "5bf7d7fe9149d1c6546e08688741550661b45eb9a6f3f236570fabe5b0dc74f5",
+      "schematic": "0ab730a0d65387eb42e17b58f8a40610220b390ab0050ac52780bf07cd1c1118"
+    }
+  },
+  "planSource": "provided",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -18,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "09e24b7a74b73014389775577bf2c1c2257de9c6af88cda0f04300cddbc905eb",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "1.0000000000000001e-7"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "R3",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "1000"
+      }
+    ],
+    "pinCount": 10
+  },
+  "original": {
+    "db": -22.054166333415726,
+    "failed": true,
+    "deckSha256": "dd75d50c81cca33f1f3560d24f60312decd0becc5e42fc3a8c36ccaa5a6bf934",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -22.054166333415726,
+    "failed": true,
+    "deckSha256": "377f439aee8060bd1776880cc6439c25572eef96bb8ad54be79f730ee4ec06bf",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-2/trial-2.eprj3",
+  "steps": [
+    {
+      "ref": "R3",
+      "decision": "rejected",
+      "db": -16.072235265805514,
+      "delta": 5.981931067610212,
+      "reason": "原有超限消失，保留该支路",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R2",
+      "decision": "accepted",
+      "db": -22.054166333415726,
+      "delta": 0,
+      "reason": "仍然超限，且与原始增益差在容差内",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R2"
+  ],
+  "finalPartCount": 3
+}

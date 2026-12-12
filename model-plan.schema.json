@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "remove": { "type": "string", "enum": ["R1", "R2"] },
+    "reason": { "type": "string" },
+    "verification": { "type": "string" }
+  },
+  "required": ["remove", "reason", "verification"],
+  "additionalProperties": false
+}

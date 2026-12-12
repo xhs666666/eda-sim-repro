@@ -1,0 +1,104 @@
+你负责缩小一份可公开的嘉立创无源 RC 工程，同时保留已经观察到的交流增益超限及整段扫频曲线。
+输入由理想 AC 电压源驱动。目标是在剩余次数内删掉尽量多的确实无关支路，没有给定待删位号。
+每轮只从 remaining 选一只接地电阻提交试删；若没有值得尝试的候选，令 ref 为空字符串。
+topology 是已接受删减后的当前拓扑。previous 是此前独立 ngspice 的真实复验结果，请据此选下一步。
+每轮由程序从写盘原理图重读网表，所有候选始终与原始基线比较。你只提议，程序负责判定。
+输出 JSON 字段 ref 和 reason，无需工具。
+{
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -60,
+    "toleranceDb": 0.1
+  },
+  "baselineDb": -61.1973433936401,
+  "currentDb": -61.1973433936401,
+  "topology": [
+    {
+      "ref": "R32",
+      "pins": [
+        "VIN",
+        "STAGE1"
+      ],
+      "value": "47000"
+    },
+    {
+      "ref": "R9",
+      "pins": [
+        "STAGE1",
+        "VOUT"
+      ],
+      "value": "68000"
+    },
+    {
+      "ref": "C3",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "1e-9"
+    },
+    {
+      "ref": "R27",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "470000"
+    },
+    {
+      "ref": "R8",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "12000"
+    },
+    {
+      "ref": "C18",
+      "pins": [
+        "GND",
+        "VOUT"
+      ],
+      "value": "4.7e-7"
+    },
+    {
+      "ref": "R16",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "220000"
+    },
+    {
+      "ref": "R5",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "150000"
+    }
+  ],
+  "remaining": [
+    "R16",
+    "R27",
+    "R5",
+    "R8"
+  ],
+  "remainingBudget": 2,
+  "previous": [
+    {
+      "ref": "R71",
+      "decision": "accepted",
+      "db": -61.1973433936401,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      }
+    }
+  ]
+}

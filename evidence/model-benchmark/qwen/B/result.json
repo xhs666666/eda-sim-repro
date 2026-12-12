@@ -1,0 +1,78 @@
+{
+  "title": "单频点接近，扫频曲线已变化",
+  "source": {
+    "type": "sample"
+  },
+  "planSource": "provided",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -16,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "0e2a77287b9c15f39f360cfa1f3ff33ad0f36c4ddf601f4b015732ed217fc776",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "30000"
+      }
+    ],
+    "pinCount": 8
+  },
+  "original": {
+    "db": -16.154891751463378,
+    "failed": true,
+    "deckSha256": "a90850ded07dd54c615550fe3fbf0ad011dab3346aadd88a015b2e36c41498bd",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -16.154891751463378,
+    "failed": true,
+    "deckSha256": "a90850ded07dd54c615550fe3fbf0ad011dab3346aadd88a015b2e36c41498bd",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "original/original.eprj3",
+  "steps": [
+    {
+      "ref": "R2",
+      "decision": "rejected",
+      "db": -16.072235265805517,
+      "delta": 0.08265648565786066,
+      "sweep": {
+        "maxDeviationDb": 0.3001458772074379,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": false
+      },
+      "reason": "仍然超限，但扫频曲线变化超过容差",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    }
+  ],
+  "accepted": [],
+  "finalPartCount": 3
+}

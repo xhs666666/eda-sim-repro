@@ -1,0 +1,10 @@
+{
+  "model": "gpt-6.2-sol",
+  "provider": "OpenAI",
+  "host": "Codex CLI 0.158.0",
+  "case": "remove-branch",
+  "evaluatedChoice": "R2",
+  "verificationLimitDb": -18,
+  "comparisonToleranceDb": 0.1,
+  "note": "Only the selected designator is executed; the model does not set acceptance criteria."
+}

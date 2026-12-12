@@ -1,0 +1,166 @@
+{
+  "title": "fixture",
+  "source": {
+    "type": "imported",
+    "stamp": {
+      "project": "aa75e40b7cc023fb5c1912b2273179326dd051c07eda72eb2f95e69f060503c7",
+      "schematic": "360d0ab5c38553d3dd7bfec792c412174b0c15a3bd0ef693ae2d168ef1e2db4e"
+    }
+  },
+  "planSource": "topology",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -25,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "c011292ec8db4567c25469745e2af6d7f1bf16421133ad5070e48c8a1a904501",
+    "parts": [
+      {
+        "ref": "R52",
+        "pins": [
+          "VIN",
+          "FILTER_MID"
+        ],
+        "value": "4700"
+      },
+      {
+        "ref": "R11",
+        "pins": [
+          "FILTER_MID",
+          "VOUT"
+        ],
+        "value": "6800"
+      },
+      {
+        "ref": "R38",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "68000"
+      },
+      {
+        "ref": "C26",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R7",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "15000"
+      },
+      {
+        "ref": "R41",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "470000"
+      },
+      {
+        "ref": "C14",
+        "pins": [
+          "GND",
+          "VOUT"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R19",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "3300"
+      },
+      {
+        "ref": "R65",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "330000"
+      }
+    ],
+    "pinCount": 20
+  },
+  "original": {
+    "db": -25.610300599589337,
+    "failed": true,
+    "deckSha256": "9f26a75d6a8a1534c5f5f56e24dc8bf22570decbcca291434709be3d70766b5c",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -25.610300599589337,
+    "failed": true,
+    "deckSha256": "df326fda7550c94a1c7aa73096d8aed0031922ad7c69322fa6173a5a1ddab62d",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-1/trial-1.eprj3",
+  "steps": [
+    {
+      "ref": "R38",
+      "decision": "accepted",
+      "db": -25.610300599589337,
+      "delta": 0,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R7",
+      "decision": "rejected",
+      "db": -25.224030820770103,
+      "delta": 0.3862697788192335,
+      "sweep": {
+        "maxDeviationDb": 0.856818016952797,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": false
+      },
+      "reason": "仍然超限，但扫频曲线变化超过容差",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    },
+    {
+      "ref": "R19",
+      "decision": "rejected",
+      "db": -24.17749268918218,
+      "delta": 1.4328079104071563,
+      "sweep": {
+        "maxDeviationDb": 3.5626106291140136,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": false
+      },
+      "reason": "原有超限消失，保留该支路",
+      "project": "trial-3/trial-3.eprj3",
+      "waveform": "trial-3-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R38"
+  ],
+  "budget": 3,
+  "simulations": 4,
+  "finalPartCount": 8
+}

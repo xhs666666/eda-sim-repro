@@ -1,0 +1,82 @@
+{
+  "case": "keep-load",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -18,
+    "toleranceDb": 0.1
+  },
+  "trial": "R2",
+  "origin": "ngspice on a deck derived from the saved .eprj3 schematic",
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "284d0b714384eeaed10f34d49aa0d7b5b7a8f7ed2beec298b6f693de5d528f63",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "1000"
+      }
+    ],
+    "pinCount": 8
+  },
+  "original": {
+    "db": -22.054166333415726,
+    "failed": true,
+    "deckSha256": "d712e7b2203bf43eb2bec5707de14cabee34e1b12c8fbf72ec86dd820fdb4037",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "decision": "rejected",
+  "selected": "original/original.eprj3",
+  "reason": "The original failure disappeared",
+  "candidate": {
+    "project": "trial/trial.eprj3",
+    "schematicSha256": "f2f54661a368ee16cab3ce2320c3c9b99b5586774b37f7e21abb58e0c7225004",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      }
+    ],
+    "pinCount": 6
+  },
+  "reproduced": {
+    "db": -16.072235265805517,
+    "failed": false,
+    "deckSha256": "89d19d778acde8c16e5e20b1182aefb0594957eec0e8e6edc9811d7b8ce3e09b",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "comparable": false
+}

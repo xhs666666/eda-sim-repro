@@ -1,0 +1,104 @@
+{
+  "title": "两条旁路，两种处理结果",
+  "source": {
+    "type": "sample"
+  },
+  "planSource": "provided",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -18,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "0f28e50894e7d2a446557868ada180511da84fd2703420da1c93c5770f58d6a8",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "10000"
+      },
+      {
+        "ref": "R3",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "1000"
+      }
+    ],
+    "pinCount": 10
+  },
+  "original": {
+    "db": -22.054166333415726,
+    "failed": true,
+    "deckSha256": "b676bf81fcbd7409bfae68fd0271cc0e39392f231fa3e321a10710480c92a108",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -22.054166333415726,
+    "failed": true,
+    "deckSha256": "e55621cc98a78ce4666e19fedeed54064b8528196c97a7edaa93872f79c265c6",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-1/trial-1.eprj3",
+  "steps": [
+    {
+      "ref": "R2",
+      "decision": "accepted",
+      "db": -22.054166333415726,
+      "delta": 0,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R3",
+      "decision": "rejected",
+      "db": -16.072235265805517,
+      "delta": 5.981931067610208,
+      "sweep": {
+        "maxDeviationDb": 10.806250513685832,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": false
+      },
+      "reason": "原有超限消失，保留该支路",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R2"
+  ],
+  "finalPartCount": 3
+}

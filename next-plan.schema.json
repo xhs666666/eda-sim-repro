@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "ref": { "type": "string" },
+    "reason": { "type": "string" }
+  },
+  "required": ["ref", "reason"],
+  "additionalProperties": false
+}

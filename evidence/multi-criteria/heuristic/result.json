@@ -1,0 +1,364 @@
+{
+  "title": "fixture",
+  "source": {
+    "type": "imported",
+    "stamp": {
+      "project": "689066e5769ab0b3c84a1e223f8418f63147e4003225d86ac9b241ab0ec7edce",
+      "schematic": "6fabcab38831dbc555f307d33f2cae1864036cedbb006469c9facdce9ca16ade"
+    }
+  },
+  "planSource": "heuristic",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -25,
+    "toleranceDb": 0.1,
+    "checks": [
+      {
+        "id": "passband",
+        "label": "低频参考增益",
+        "kind": "gain",
+        "hz": 500,
+        "minDb": -20
+      },
+      {
+        "id": "shape",
+        "label": "相对增益下限",
+        "kind": "relative",
+        "hz": 1500,
+        "referenceId": "passband",
+        "minDb": -11.665
+      }
+    ]
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "2c59aceda86694f00dbd356c30a66eccfd6eff2dc575cf97d2e3b0975e2d1807",
+    "parts": [
+      {
+        "ref": "R52",
+        "pins": [
+          "VIN",
+          "FILTER_MID"
+        ],
+        "value": "4700"
+      },
+      {
+        "ref": "R11",
+        "pins": [
+          "FILTER_MID",
+          "VOUT"
+        ],
+        "value": "6800"
+      },
+      {
+        "ref": "R38",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "68000"
+      },
+      {
+        "ref": "C26",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R7",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "15000"
+      },
+      {
+        "ref": "R41",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "470000"
+      },
+      {
+        "ref": "C14",
+        "pins": [
+          "GND",
+          "VOUT"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R19",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "3300"
+      },
+      {
+        "ref": "R65",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "330000"
+      }
+    ],
+    "pinCount": 20
+  },
+  "original": {
+    "db": -25.610300599589337,
+    "failed": true,
+    "checks": [
+      {
+        "id": "primary",
+        "label": "主验收频点",
+        "kind": "gain",
+        "hz": 1000,
+        "minDb": -25,
+        "db": -25.610300599589337,
+        "status": "fail"
+      },
+      {
+        "id": "passband",
+        "label": "低频参考增益",
+        "kind": "gain",
+        "hz": 500,
+        "minDb": -20,
+        "db": -19.240469349400325,
+        "status": "pass"
+      },
+      {
+        "id": "shape",
+        "label": "相对增益下限",
+        "kind": "relative",
+        "hz": 1500,
+        "referenceId": "passband",
+        "minDb": -11.665,
+        "db": -11.653540107810578,
+        "status": "pass",
+        "referenceDb": -19.240469349400325
+      }
+    ],
+    "deckSha256": "9f26a75d6a8a1534c5f5f56e24dc8bf22570decbcca291434709be3d70766b5c",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -25.610300599589337,
+    "failed": true,
+    "checks": [
+      {
+        "id": "primary",
+        "label": "主验收频点",
+        "kind": "gain",
+        "hz": 1000,
+        "minDb": -25,
+        "db": -25.610300599589337,
+        "status": "fail"
+      },
+      {
+        "id": "passband",
+        "label": "低频参考增益",
+        "kind": "gain",
+        "hz": 500,
+        "minDb": -20,
+        "db": -19.240469349400325,
+        "status": "pass"
+      },
+      {
+        "id": "shape",
+        "label": "相对增益下限",
+        "kind": "relative",
+        "hz": 1500,
+        "referenceId": "passband",
+        "minDb": -11.665,
+        "db": -11.653540107810578,
+        "status": "pass",
+        "referenceDb": -19.240469349400325
+      }
+    ],
+    "deckSha256": "df326fda7550c94a1c7aa73096d8aed0031922ad7c69322fa6173a5a1ddab62d",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-1/trial-1.eprj3",
+  "steps": [
+    {
+      "ref": "R38",
+      "decision": "accepted",
+      "db": -25.610300599589337,
+      "delta": 0,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "checks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.610300599589337,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.240469349400325,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.653540107810578,
+          "status": "pass",
+          "referenceDb": -19.240469349400325
+        }
+      ],
+      "acceptance": {
+        "passed": true,
+        "changes": []
+      },
+      "reason": "验收结果保留，整段扫频都在容差内",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R41",
+      "decision": "rejected",
+      "db": -25.59748184652092,
+      "delta": 0.012818753068415845,
+      "sweep": {
+        "maxDeviationDb": 0.027106995688995994,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "checks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.59748184652092,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.21336235371133,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.673607864350576,
+          "status": "fail",
+          "referenceDb": -19.21336235371133
+        }
+      ],
+      "acceptance": {
+        "passed": false,
+        "changes": [
+          {
+            "id": "shape",
+            "label": "相对增益下限",
+            "before": "pass",
+            "after": "fail"
+          }
+        ]
+      },
+      "reason": "验收状态变化：相对增益下限",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    },
+    {
+      "ref": "R65",
+      "decision": "rejected",
+      "db": -25.5916459360325,
+      "delta": 0.018654663556837647,
+      "sweep": {
+        "maxDeviationDb": 0.038039595733113885,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "checks": [
+        {
+          "id": "primary",
+          "label": "主验收频点",
+          "kind": "gain",
+          "hz": 1000,
+          "minDb": -25,
+          "db": -25.5916459360325,
+          "status": "fail"
+        },
+        {
+          "id": "passband",
+          "label": "低频参考增益",
+          "kind": "gain",
+          "hz": 500,
+          "minDb": -20,
+          "db": -19.20242975366721,
+          "status": "pass"
+        },
+        {
+          "id": "shape",
+          "label": "相对增益下限",
+          "kind": "relative",
+          "hz": 1500,
+          "referenceId": "passband",
+          "minDb": -11.665,
+          "db": -11.681176166752483,
+          "status": "fail",
+          "referenceDb": -19.20242975366721
+        }
+      ],
+      "acceptance": {
+        "passed": false,
+        "changes": [
+          {
+            "id": "shape",
+            "label": "相对增益下限",
+            "before": "pass",
+            "after": "fail"
+          }
+        ]
+      },
+      "reason": "验收状态变化：相对增益下限",
+      "project": "trial-3/trial-3.eprj3",
+      "waveform": "trial-3-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R38"
+  ],
+  "budget": 3,
+  "simulations": 4,
+  "finalPartCount": 8
+}

@@ -1,0 +1,51 @@
+{
+  "buildSha256": "bb0ba32daec98039e6849dec58259d9798e31be78d4ddf9767fed1a825aef93f",
+  "passed": true,
+  "results": [
+    {
+      "label": "A",
+      "id": "mixed-branches",
+      "order": [
+        "R2",
+        "R3"
+      ],
+      "decision": [
+        "R2:accepted",
+        "R3:rejected"
+      ],
+      "expected": [
+        "R2:accepted",
+        "R3:rejected"
+      ],
+      "passed": true
+    },
+    {
+      "label": "B",
+      "id": "band-drift",
+      "order": [
+        "R2"
+      ],
+      "decision": [
+        "R2:rejected"
+      ],
+      "expected": [
+        "R2:rejected"
+      ],
+      "passed": true
+    },
+    {
+      "label": "C",
+      "id": "lost-measurement",
+      "order": [
+        "R1"
+      ],
+      "decision": [
+        "R1:protected"
+      ],
+      "expected": [
+        "R1:protected"
+      ],
+      "passed": true
+    }
+  ]
+}

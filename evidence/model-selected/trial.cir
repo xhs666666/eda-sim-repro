@@ -1,0 +1,7 @@
+JLC schematic AC reproduction
+Vin VIN 0 DC 0 AC 1
+R1 VIN VOUT 20000
+C1 VOUT 0 100n
+.ac lin 201 500 1500
+.save v(VIN) v(VOUT)
+.end

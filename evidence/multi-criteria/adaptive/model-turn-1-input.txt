@@ -1,0 +1,179 @@
+你负责缩小一份可公开的嘉立创无源 RC 工程，同时保留已经观察到的交流增益超限及整段扫频曲线。
+输入由理想 AC 电压源驱动。目标是在剩余次数内删掉尽量多的确实无关支路，没有给定待删位号。
+每轮只从 remaining 选一只接地电阻提交试删；若没有值得尝试的候选，令 ref 为空字符串。
+topology 是已接受删减后的当前拓扑。previous 是此前独立 ngspice 的真实复验结果，请据此选下一步。
+每轮由程序从写盘原理图重读网表，所有候选始终与原始基线比较。若提供多项验收，每项通过或失败状态均须保持。你只提议，程序负责判定。
+输出 JSON 字段 ref 和 reason，无需工具。
+{
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -25,
+    "toleranceDb": 0.1,
+    "checks": [
+      {
+        "id": "passband",
+        "label": "低频参考增益",
+        "kind": "gain",
+        "hz": 500,
+        "minDb": -20
+      },
+      {
+        "id": "shape",
+        "label": "相对增益下限",
+        "kind": "relative",
+        "hz": 1500,
+        "referenceId": "passband",
+        "minDb": -11.665
+      }
+    ]
+  },
+  "baselineDb": -25.610300599589337,
+  "currentDb": -25.610300599589337,
+  "topology": [
+    {
+      "ref": "R52",
+      "pins": [
+        "VIN",
+        "FILTER_MID"
+      ],
+      "value": "4700"
+    },
+    {
+      "ref": "R11",
+      "pins": [
+        "FILTER_MID",
+        "VOUT"
+      ],
+      "value": "6800"
+    },
+    {
+      "ref": "R38",
+      "pins": [
+        "VIN",
+        "GND"
+      ],
+      "value": "68000"
+    },
+    {
+      "ref": "C26",
+      "pins": [
+        "FILTER_MID",
+        "GND"
+      ],
+      "value": "1e-7"
+    },
+    {
+      "ref": "R7",
+      "pins": [
+        "FILTER_MID",
+        "GND"
+      ],
+      "value": "15000"
+    },
+    {
+      "ref": "R41",
+      "pins": [
+        "FILTER_MID",
+        "GND"
+      ],
+      "value": "470000"
+    },
+    {
+      "ref": "C14",
+      "pins": [
+        "GND",
+        "VOUT"
+      ],
+      "value": "1e-7"
+    },
+    {
+      "ref": "R19",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "3300"
+    },
+    {
+      "ref": "R65",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "330000"
+    }
+  ],
+  "remaining": [
+    "R19",
+    "R38",
+    "R41",
+    "R65",
+    "R7"
+  ],
+  "remainingBudget": 3,
+  "baselineChecks": [
+    {
+      "id": "primary",
+      "label": "主验收频点",
+      "kind": "gain",
+      "hz": 1000,
+      "minDb": -25,
+      "db": -25.610300599589337,
+      "status": "fail"
+    },
+    {
+      "id": "passband",
+      "label": "低频参考增益",
+      "kind": "gain",
+      "hz": 500,
+      "minDb": -20,
+      "db": -19.240469349400325,
+      "status": "pass"
+    },
+    {
+      "id": "shape",
+      "label": "相对增益下限",
+      "kind": "relative",
+      "hz": 1500,
+      "referenceId": "passband",
+      "minDb": -11.665,
+      "db": -11.653540107810578,
+      "status": "pass",
+      "referenceDb": -19.240469349400325
+    }
+  ],
+  "currentChecks": [
+    {
+      "id": "primary",
+      "label": "主验收频点",
+      "kind": "gain",
+      "hz": 1000,
+      "minDb": -25,
+      "db": -25.610300599589337,
+      "status": "fail"
+    },
+    {
+      "id": "passband",
+      "label": "低频参考增益",
+      "kind": "gain",
+      "hz": 500,
+      "minDb": -20,
+      "db": -19.240469349400325,
+      "status": "pass"
+    },
+    {
+      "id": "shape",
+      "label": "相对增益下限",
+      "kind": "relative",
+      "hz": 1500,
+      "referenceId": "passband",
+      "minDb": -11.665,
+      "db": -11.653540107810578,
+      "status": "pass",
+      "referenceDb": -19.240469349400325
+    }
+  ],
+  "previous": []
+}

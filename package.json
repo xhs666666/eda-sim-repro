@@ -1,0 +1,19 @@
+{
+  "name": "jlc-sim-repro-agent",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "case": "node repro.mjs",
+    "studio": "node studio.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "eecircuit-engine": "1.9.0",
+    "fflate": "0.8.2",
+    "easyeda-eprj3-skill": "https://codeload.github.com/easyeda/easyeda-eprj3-skill/tar.gz/acb1ed3a8c25cd4365cff95198885e46902b054d"
+  }
+}

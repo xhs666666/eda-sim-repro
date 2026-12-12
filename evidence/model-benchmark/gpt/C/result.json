@@ -1,0 +1,67 @@
+{
+  "title": "去掉主电阻会断开测点到输入的通路",
+  "source": {
+    "type": "sample"
+  },
+  "planSource": "provided",
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -18,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "d043c514102251956778e938505dd10347314ea1e88d838315f375c2ce984920",
+    "parts": [
+      {
+        "ref": "R1",
+        "pins": [
+          "VIN",
+          "VOUT"
+        ],
+        "value": "20000"
+      },
+      {
+        "ref": "C1",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "100nF"
+      },
+      {
+        "ref": "R2",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "10000"
+      }
+    ],
+    "pinCount": 8
+  },
+  "original": {
+    "db": -22.011612586390065,
+    "failed": true,
+    "deckSha256": "c9179f41caba7e066844715371d19cd44c30155df09f10df4fa6968418fb0303",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -22.011612586390065,
+    "failed": true,
+    "deckSha256": "c9179f41caba7e066844715371d19cd44c30155df09f10df4fa6968418fb0303",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "original/original.eprj3",
+  "steps": [
+    {
+      "ref": "R1",
+      "decision": "protected",
+      "reason": "触及主信号通路或受测滤波器，保留当前工程"
+    }
+  ],
+  "accepted": [],
+  "finalPartCount": 3
+}

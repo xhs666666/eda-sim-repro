@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "order": { "type": "array", "items": { "type": "string" } },
+    "reason": { "type": "string" }
+  },
+  "required": ["order", "reason"],
+  "additionalProperties": false
+}

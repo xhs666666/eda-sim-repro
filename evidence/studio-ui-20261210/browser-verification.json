@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "default local",
+    "delta and keyboard cursor",
+    "201-point rejection",
+    "evidence archive",
+    "waveform cache",
+    "results preserved after failed import",
+    "Enter keeps model off",
+    "live model",
+    "390px and 320px layout"
+  ]
+}

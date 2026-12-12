@@ -1,0 +1,88 @@
+{
+  "project": "trial/trial.eprj3",
+  "schematicSha256": "eaf522f7d08c5d75b96d80dc3e2ef3bbe56477d1bca1c6d163b4142256abeb74",
+  "parts": [
+    {
+      "ref": "R1",
+      "pins": [
+        "VIN",
+        "VOUT"
+      ],
+      "value": "10000"
+    },
+    {
+      "ref": "C1",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "100nF"
+    }
+  ],
+  "pinCount": 6,
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        {
+          "ref": "C1",
+          "num": "2",
+          "name": "2",
+          "x": 640,
+          "y": 200
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "VIN",
+      "pins": [
+        {
+          "ref": "J1",
+          "num": "1",
+          "name": "VIN",
+          "x": 170,
+          "y": 320
+        },
+        {
+          "ref": "R1",
+          "num": "1",
+          "name": "1",
+          "x": 460,
+          "y": 320
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "VOUT",
+      "pins": [
+        {
+          "ref": "R1",
+          "num": "2",
+          "name": "2",
+          "x": 500,
+          "y": 320
+        },
+        {
+          "ref": "C1",
+          "num": "1",
+          "name": "1",
+          "x": 640,
+          "y": 240
+        },
+        {
+          "ref": "J2",
+          "num": "1",
+          "name": "VOUT",
+          "x": 1060,
+          "y": 320
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    }
+  ]
+}

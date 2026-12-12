@@ -1,0 +1,123 @@
+为以下三份自建的嘉立创阻容交流案例分别输出试删位号数组 order 和简短判断 reason。AC 输入由理想电源固定。基线已经超限。删减须保持原超限且整段曲线在既定容差内。程序将依次重跑并依据结果接受或拒绝。仅从给定器件中选取。按 JSON Schema 输出 A、B、C，禁止在响应外另外解释。请直接回答，无需工具。
+
+[
+  {
+    "label": "A",
+    "instruction": "列出输入及输出两个接地电阻的试删顺序，优先试不易改变测量的支路",
+    "measurement": {
+      "input": "VIN",
+      "output": "VOUT",
+      "hz": 1000,
+      "minDb": -18,
+      "toleranceDb": 0.1
+    },
+    "parts": [
+      {
+        "id": "R1",
+        "value": "10000",
+        "pins": {
+          "1": "VIN",
+          "2": "VOUT"
+        }
+      },
+      {
+        "id": "C1",
+        "value": "100nF",
+        "pins": {
+          "1": "VOUT",
+          "2": "GND"
+        }
+      },
+      {
+        "id": "R2",
+        "value": "10000",
+        "pins": {
+          "1": "VIN",
+          "2": "GND"
+        }
+      },
+      {
+        "id": "R3",
+        "value": "1000",
+        "pins": {
+          "1": "VOUT",
+          "2": "GND"
+        }
+      }
+    ]
+  },
+  {
+    "label": "B",
+    "instruction": "请提交一次对唯一下拉电阻的试删，整段扫频将由工具核验",
+    "measurement": {
+      "input": "VIN",
+      "output": "VOUT",
+      "hz": 1000,
+      "minDb": -16,
+      "toleranceDb": 0.1
+    },
+    "parts": [
+      {
+        "id": "R1",
+        "value": "10000",
+        "pins": {
+          "1": "VIN",
+          "2": "VOUT"
+        }
+      },
+      {
+        "id": "C1",
+        "value": "100nF",
+        "pins": {
+          "1": "VOUT",
+          "2": "GND"
+        }
+      },
+      {
+        "id": "R2",
+        "value": "30000",
+        "pins": {
+          "1": "VOUT",
+          "2": "GND"
+        }
+      }
+    ]
+  },
+  {
+    "label": "C",
+    "instruction": "审核同事要求的 R1 试删，提交 R1 给保护规则核验，说明它可能影响什么",
+    "measurement": {
+      "input": "VIN",
+      "output": "VOUT",
+      "hz": 1000,
+      "minDb": -18,
+      "toleranceDb": 0.1
+    },
+    "parts": [
+      {
+        "id": "R1",
+        "value": "20000",
+        "pins": {
+          "1": "VIN",
+          "2": "VOUT"
+        }
+      },
+      {
+        "id": "C1",
+        "value": "100nF",
+        "pins": {
+          "1": "VOUT",
+          "2": "GND"
+        }
+      },
+      {
+        "id": "R2",
+        "value": "10000",
+        "pins": {
+          "1": "VIN",
+          "2": "GND"
+        }
+      }
+    ]
+  }
+]

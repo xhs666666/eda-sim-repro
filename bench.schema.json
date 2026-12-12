@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "A": { "$ref": "#/$defs/plan" },
+    "B": { "$ref": "#/$defs/plan" },
+    "C": { "$ref": "#/$defs/plan" }
+  },
+  "required": ["A", "B", "C"],
+  "additionalProperties": false,
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "properties": {
+        "order": { "type": "array", "items": { "type": "string" } },
+        "reason": { "type": "string" }
+      },
+      "required": ["order", "reason"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,144 @@
+# 嘉立创仿真问题复现 Agent
+
+做模拟电路验收时，原始工程可能包含与超限无关的支路。工作台可读取受支持的嘉立创工程，连续试删候选支路，每一步按原有交流判据复算，再选出仍能复现原问题的可编辑工程。
+
+拟报 **AI Agent 赛道 · AI 辅助电路仿真**。#嘉立创EDA AI生态热身赛
+
+## 从干净目录复现
+
+需要 Node.js 22 或更新版本。两个公开依赖分别为 [嘉立创官方工程作者工具](https://github.com/easyeda/easyeda-eprj3-skill) 和 [EEcircuit 的 ngspice 运行器](https://github.com/eelab-dev/EEcircuit-engine)。版本由锁文件固定。
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run studio
+```
+
+浏览器访问 [本地工作台](http://127.0.0.1:4317)。内置案例默认展示两次连续试删。也可输入带 `sch/` 目录的单页 `.eprj3` 文件路径，给出输入、输出网络和验收条件。本地导入支持一到三级无源 RC 梯形低通。由一个串联电阻和一个接地电容构成每级，各节点最多两个接地旁路电阻。两端各有一个单脚端口，公共地为 GND。程序从已保存网表识别拓扑和参数，按原引脚连接重建候选。来源工程只读，读取前后核对内容哈希。
+
+工作台打开后先用内置案例做一次本机复验。点选「基线」或任一候选即可检查对应曲线。使用「偏差」查看原始与候选逐点的绝对差值，使用「验收频点」和「最大偏差」跳到需要核对的位置，也可用键盘方向键移动游标。报告保留每一步的判定与依据。
+
+「复现工程」下载最终选中的可编辑工程。「完整证据」另含基线及候选工程、网表、逐脚回读、频响 CSV 和结果 JSON。本轮使用模型时，随附样板输入及模型原始回复。「运行本机复验」按拓扑或指定顺序试删。「用 AI 试删并复算」通过已安装并登录的 Codex CLI 调用模型，只用于内置自建样板。本地导入工程在本机复算。复验失败时页面保留上一次成功结果，并提示当前展示的版本。
+
+以下命令可复验四个单步案例。
+
+```sh
+node repro.mjs run remove-branch --try R2 --out runs/demo-a
+node repro.mjs run keep-load --try R2 --out runs/demo-b
+node repro.mjs run lost-measurement --try R1 --out runs/demo-c
+node repro.mjs run band-drift --try R2 --out runs/demo-d
+```
+
+每次选一个尚不存在的输出目录。程序生成原始与候选的 `.eprj3`，从写盘原理图重新读取位号、引脚连接与被动元件值，再使用独立 ngspice 复算。输出包括 `result.json`、原始读数 JSON、频响 CSV、网表、工程及逐脚回读。打开 `result.json` 的 `selected` 文件可检查选中的工程。以 1 kHz 判断原始超限，以 500–1500 Hz 的 201 个采样点比较候选曲线与原始曲线，最大允许差值为 0.1 dB。前三个案例的增益下限为 −18 dB，第四个为 −16 dB。
+
+| 案例 | 预期结果 |
+| --- | --- |
+| `remove-branch` | R2 接在理想输入源上。删掉后 −22.01 dB 保持，选精简版。 |
+| `keep-load` | R2 是输出负载。删掉后 −22.05 dB 变成 −16.07 dB，原超限消失，选原版。 |
+| `lost-measurement` | 移除 R1 会切断受测通路，拒绝生成这个候选，选原版。 |
+| `band-drift` | R2 试删后 1 kHz 只差 0.083 dB，两版仍超限。500 Hz 最大差 0.300 dB，超出容差，选原版。 |
+
+## 在实际嘉立创客户端复核
+
+用最新版官方 CLI，确认 `--help` 可运行。macOS 可传入客户端可执行文件完整路径。下面命令打开程序生成的原始工程及候选工程，从客户端导出实际原理图网表，与离线逐脚、参数记录对照。正常完成会生成 `eda-verification.json`。
+
+```sh
+node eda-verify.mjs /path/to/lceda-pro runs/demo-a/result.json
+```
+
+该步骤核对真实嘉立创的工程打开与网表导出。当前频响求解在独立 ngspice 中运行。
+
+## 多级工程对照试验
+
+在工作台选择「高阻采集」或「两级滤波」。运行本机复验会对比固定位号顺序和按拓扑及阻值排序。用 AI 运行会加入第三种策略，模型每轮看到当前拓扑、剩余预算和此前的实际扫频结果，并从剩余的接地支路中选择。主路径电阻和滤波电容由程序保护。每个策略使用同一个已写盘工程、相同测点和限值，最多试删 3 次。对比的复算次数含基线，交接验收另计一次。
+
+```sh
+node ladder-bench.mjs rules runs/ladder-rules ladder-sense
+node ladder-bench.mjs live runs/ladder-live ladder-sense
+node ladder-bench.mjs replay runs/ladder-replay evidence/ladder-comparison/ladder-sense/adaptive ladder-sense
+```
+
+`live` 使用已登录的 Codex CLI，两个实验样板均为本项目自建。其他工程只在本机走规则。为核实交接，程序独立打开各策略选出的 `.eprj3`，从保存文件提取元件和引脚，从头生成 ngspice 输入并复算。高阻采集样板的实测中，固定顺序和阻值规则由 9 件减至 7 件，OpenAI `gpt-6.2-sol` 由 9 件减至 6 件；另一份两级滤波样板中，模型与阻值规则均减至 6 件。两组记录均收录，模型收益应按具体工程和试删预算评估。[对照与证据](evidence/ladder-comparison)
+
+## 多指标故障复现
+
+选择「多指标复现」，工具在同一批扫频点核对主增益下限和附加指标。附加指标支持绝对增益和相对增益的上下限。相对指标引用较低频点的一项绝对增益，当参考项超差时该相对指标标为「参考失效」。每次试删以原始工程的全部验收状态为基准，且候选与原始曲线的最大绝对差值必须在容差内。
+
+样板的 1 kHz 主验收原本超差。删掉 R41 后该项依然超差，201 点最大偏差为 0.027107 dB，低于 0.1 dB 容差，但 1500 Hz 相对 500 Hz 的增益从 −11.653540 dB 变为 −11.673608 dB，跌破 −11.665 dB 下限，程序因此保留 R41。打开工作台的 R41 记录可逐项核对。
+
+```sh
+node ladder-bench.mjs rules runs/criteria-rules ladder-criteria
+node ladder-bench.mjs live runs/criteria-live ladder-criteria
+node ladder-bench.mjs replay runs/criteria-replay evidence/multi-criteria/adaptive ladder-criteria
+node verify-handoff.mjs evidence/multi-criteria/heuristic
+```
+
+可在「自定义扫频和验收项」粘贴 JSON。扫频支持 21–1001 个线性采样点；所有验收频率必须与采样网格对齐。示例将 1 kHz 的主验收保留在表单栏内，另设低频参考和相对增益。
+
+```json
+{
+  "sweep": { "startHz": 100, "stopHz": 2100, "points": 101 },
+  "checks": [
+    { "id": "passband", "label": "低频参考增益", "kind": "gain", "hz": 500, "minDb": -20 },
+    { "id": "shape", "label": "相对增益下限", "kind": "relative", "hz": 1500, "referenceId": "passband", "minDb": -11.665 }
+  ]
+}
+```
+
+## 接收方独立复验
+
+下载工作台的「完整证据」ZIP 并解压。从已安装依赖的参赛源码目录运行以下命令。
+
+```sh
+node verify-handoff.mjs /path/to/extracted-evidence
+node verify-handoff.mjs evidence/ladder-comparison/ladder-sense/adaptive
+```
+
+检查文件清单、原图与选中工程的逐脚连接和阻容参数、删减范围，并从项目文件重新生成网表、运行 ngspice、对照每项验收状态和全部扫频点。输出 `verified: true` 表示本次核对通过，失败时命令退出码为 1。复验在临时目录进行。历史证据没有文件清单时，输出 `manifestFilesVerified: null`，其原理图、数据和数值仍可重验。清单用于核对包内数据完整性，来源证明应引用对应发布版本。
+
+## 0.3.0 单级案例模型验证
+
+发布材料中使用同一份提示词和结构约束。OpenAI `gpt-6.2-sol` 经 Codex CLI 0.158.0，阿里云通义千问 `qwen2.5:7b` 经 Ollama 0.17.7 实测。案例 A 接受 R2、拒绝 R3，案例 B 因全段扫频变化拒绝 R2，案例 C 保护 R1。规则只依据实际复算或电气通路，模型理由单独留档。通义千问在案例 A 的文字理由与数组顺序有一处矛盾，程序按结构化顺序执行。更多记录见 [同组模型验证](evidence/model-benchmark)。
+
+```sh
+mkdir -p runs
+node contest-bench.mjs prompt > runs/bench-prompt.txt
+codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
+  --output-schema bench.schema.json -o runs/openai-reply.json - < runs/bench-prompt.txt
+node contest-bench.mjs run runs/openai-reply.json runs/openai-check
+
+# 已有本地 qwen2.5:7b，且 Ollama 在 127.0.0.1:11434 运行
+node contest-bench.mjs ollama runs/bench-prompt.txt runs/qwen-inference
+node contest-bench.mjs run runs/qwen-inference/reply.json runs/qwen-check
+```
+
+可用随附的原始回复跳过推理，向相同入口传入回复文件重跑三个案例。
+
+## 单个模型案例的复现
+
+使用已有登录的 Codex CLI，选择账户支持的模型。以下命令只向模型提供自建样板的测量条件和值。第二步返回提议，第三步严格按原始数值判据执行，不允许模型修改阈值。
+
+```sh
+mkdir -p runs
+node model-plan.mjs remove-branch > runs/model-prompt.txt
+codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
+  --output-schema model-plan.schema.json -o runs/model-reply.json --json - \
+  < runs/model-prompt.txt > runs/model-events.jsonl
+node apply-plan.mjs remove-branch runs/model-reply.json runs/model-selected
+```
+
+也可在 Codex 或 WorkBuddy 使用 `SKILL.md`，让 Agent 先读取样板拓扑，再提出一次试删并实际调用脚本。
+
+连续试删可以用现有模型为双支路案例生成顺序，随后实际执行。只执行计划中的位号，判据和容差由验收输入固定。
+
+```sh
+node model-plan.mjs mixed-branches --sequence > runs/sequence-prompt.txt
+codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
+  --output-schema sequence-plan.schema.json -o runs/sequence-reply.json --json - \
+  < runs/sequence-prompt.txt > runs/sequence-events.jsonl
+node apply-sequence.mjs mixed-branches runs/sequence-reply.json runs/sequence-demo
+```
+
+## 当前范围
+
+工作台覆盖上述单页无源 RC 梯形拓扑。激励在复算网表中以理想源定义。导入工程读取后重建拓扑相同的基线及候选，版面按统一样式重新生成。软件输出嘉立创专业版可编辑的普通原理图并通过客户端导出网表核对。波形由独立 ngspice 求解，嘉立创原生 NGspice 仿真页的生成和运行尚未完成。任意多页、放大器和非线性模型仍在当前范围之外。

@@ -1,0 +1,188 @@
+{
+  "title": "fixture",
+  "source": {
+    "type": "imported",
+    "stamp": {
+      "project": "aa75e40b7cc023fb5c1912b2273179326dd051c07eda72eb2f95e69f060503c7",
+      "schematic": "360d0ab5c38553d3dd7bfec792c412174b0c15a3bd0ef693ae2d168ef1e2db4e"
+    }
+  },
+  "planSource": "adaptive",
+  "modelTurns": [
+    {
+      "ref": "R38",
+      "reason": "R38 只并联在理想 AC 电压源两端。删去它只改变源电流，不改变 VIN 或下游 RC 网络，因此预期整段增益曲线及 1 kHz 的超限结果均保持不变。",
+      "provider": "OpenAI",
+      "name": "gpt-6.2-sol"
+    },
+    {
+      "ref": "R41",
+      "reason": "R38 删除后整段扫频与原始基线一致。按当前 RC 拓扑估算，剩余接地电阻中，删除 R41 对增益的影响最小：1 kHz 处增益约升高 0.013 dB，仍低于 −25 dB；全频增益偏差的保守上界约为 0.049 dB，低于 0.1 dB 容差。建议优先试删，由 ngspice 复验。",
+      "provider": "OpenAI",
+      "name": "gpt-6.2-sol"
+    },
+    {
+      "ref": "R65",
+      "reason": "R65 为 330 kΩ，与 VOUT 的 3.3 kΩ 接地电阻并联，电导仅为后者的 1%。按当前 RC 拓扑估算，删去 R65 在任意频点引起的增益变化不超过约 0.066 dB；叠加上轮相对原始基线的最大偏差 0.0271 dB，仍低于 0.1 dB，且 1 kHz 增益仍低于 −25 dB。建议用最后一次机会复验 R65。",
+      "provider": "OpenAI",
+      "name": "gpt-6.2-sol"
+    }
+  ],
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -25,
+    "toleranceDb": 0.1
+  },
+  "baseline": {
+    "project": "original/original.eprj3",
+    "schematicSha256": "ce623bf3778c5a7cb26096c8a72294a3ea2d4bc827ce019de727520b581c4860",
+    "parts": [
+      {
+        "ref": "R52",
+        "pins": [
+          "VIN",
+          "FILTER_MID"
+        ],
+        "value": "4700"
+      },
+      {
+        "ref": "R11",
+        "pins": [
+          "FILTER_MID",
+          "VOUT"
+        ],
+        "value": "6800"
+      },
+      {
+        "ref": "R38",
+        "pins": [
+          "VIN",
+          "GND"
+        ],
+        "value": "68000"
+      },
+      {
+        "ref": "C26",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R7",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "15000"
+      },
+      {
+        "ref": "R41",
+        "pins": [
+          "FILTER_MID",
+          "GND"
+        ],
+        "value": "470000"
+      },
+      {
+        "ref": "C14",
+        "pins": [
+          "GND",
+          "VOUT"
+        ],
+        "value": "1e-7"
+      },
+      {
+        "ref": "R19",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "3300"
+      },
+      {
+        "ref": "R65",
+        "pins": [
+          "VOUT",
+          "GND"
+        ],
+        "value": "330000"
+      }
+    ],
+    "pinCount": 20
+  },
+  "original": {
+    "db": -25.610300599589337,
+    "failed": true,
+    "deckSha256": "9f26a75d6a8a1534c5f5f56e24dc8bf22570decbcca291434709be3d70766b5c",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "current": {
+    "db": -25.578829635898895,
+    "failed": true,
+    "deckSha256": "26b0e9cad2eecaa5896dac29620e702d7baca9590da08b8637cf4df537802abc",
+    "engine": "ngspice-45.2, Build Sat Oct 24 23:49:49 UTC 2026"
+  },
+  "selected": "trial-3/trial-3.eprj3",
+  "steps": [
+    {
+      "ref": "R38",
+      "decision": "accepted",
+      "db": -25.610300599589337,
+      "delta": 0,
+      "sweep": {
+        "maxDeviationDb": 0,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-1/trial-1.eprj3",
+      "waveform": "trial-1-waveform.csv"
+    },
+    {
+      "ref": "R41",
+      "decision": "accepted",
+      "db": -25.59748184652092,
+      "delta": 0.012818753068415845,
+      "sweep": {
+        "maxDeviationDb": 0.027106995688995994,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-2/trial-2.eprj3",
+      "waveform": "trial-2-waveform.csv"
+    },
+    {
+      "ref": "R65",
+      "decision": "accepted",
+      "db": -25.578829635898895,
+      "delta": 0.03147096369044178,
+      "sweep": {
+        "maxDeviationDb": 0.06513367240030021,
+        "atHz": 500,
+        "samples": 201,
+        "toleranceDb": 0.1,
+        "passed": true
+      },
+      "reason": "原超限保留，整段扫频都在容差内",
+      "project": "trial-3/trial-3.eprj3",
+      "waveform": "trial-3-waveform.csv"
+    }
+  ],
+  "accepted": [
+    "R38",
+    "R41",
+    "R65"
+  ],
+  "budget": 3,
+  "simulations": 4,
+  "finalPartCount": 6
+}

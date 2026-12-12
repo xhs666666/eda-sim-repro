@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "project": "original/original.eprj3",
+      "pageId": "d0bf26d4d419ff12",
+      "pinsChecked": 20,
+      "passivesChecked": 9
+    },
+    {
+      "project": "trial-3/trial-3.eprj3",
+      "pageId": "f0e2daefe78a89cf",
+      "pinsChecked": 14,
+      "passivesChecked": 6
+    }
+  ]
+}

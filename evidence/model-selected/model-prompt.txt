@@ -1,0 +1,74 @@
+你在复核一份自建的嘉立创阻容仿真样板。基线已违反所附测量判据。请仅依据提供的器件连接，从 R1 和 R2 中选择一个元件做唯一一次试删，以寻找仍能复现同一超限的精简工程。VIN 由理想电压源激励。工具会随后实际重跑，你不需要预测数值。请勿调用工具或读取其他数据。只返回符合 JSON Schema 的结果，并说明应观察哪个信号条件决定是否接受此次删减。
+
+{
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -18,
+    "toleranceDb": 0.1
+  },
+  "parts": [
+    {
+      "id": "J1",
+      "symbol": {
+        "name": "AC_INPUT",
+        "designator": "J",
+        "pins": [
+          "1:VIN"
+        ]
+      },
+      "value": "AC input",
+      "pins": {
+        "1": "VIN"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "R1",
+      "symbol": "RES",
+      "name": "20000",
+      "value": "20000",
+      "pins": {
+        "1": "VIN",
+        "2": "VOUT"
+      }
+    },
+    {
+      "id": "C1",
+      "symbol": "CAP",
+      "name": "100nF",
+      "rotation": 270,
+      "value": "100nF",
+      "pins": {
+        "1": "VOUT",
+        "2": "GND"
+      }
+    },
+    {
+      "id": "J2",
+      "symbol": {
+        "name": "AC_PROBE",
+        "designator": "J",
+        "pins": [
+          "1:VOUT"
+        ]
+      },
+      "value": "AC probe",
+      "pins": {
+        "1": "VOUT"
+      }
+    },
+    {
+      "id": "R2",
+      "symbol": "RES",
+      "rotation": 270,
+      "name": "10000",
+      "value": "10000",
+      "pins": {
+        "1": "VIN",
+        "2": "GND"
+      }
+    }
+  ]
+}

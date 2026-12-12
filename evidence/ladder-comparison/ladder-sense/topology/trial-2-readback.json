@@ -1,0 +1,205 @@
+{
+  "project": "trial-2/trial-2.eprj3",
+  "schematicSha256": "afd841b6cc1fffb574fe89268f8e02f737d89a4164020a56a2ce266030c792b7",
+  "parts": [
+    {
+      "ref": "R32",
+      "pins": [
+        "VIN",
+        "STAGE1"
+      ],
+      "value": "47000"
+    },
+    {
+      "ref": "R9",
+      "pins": [
+        "STAGE1",
+        "VOUT"
+      ],
+      "value": "68000"
+    },
+    {
+      "ref": "C3",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "1e-9"
+    },
+    {
+      "ref": "R27",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "470000"
+    },
+    {
+      "ref": "R8",
+      "pins": [
+        "STAGE1",
+        "GND"
+      ],
+      "value": "12000"
+    },
+    {
+      "ref": "C18",
+      "pins": [
+        "GND",
+        "VOUT"
+      ],
+      "value": "4.7e-7"
+    },
+    {
+      "ref": "R16",
+      "pins": [
+        "VOUT",
+        "GND"
+      ],
+      "value": "220000"
+    }
+  ],
+  "pinCount": 16,
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        {
+          "ref": "C3",
+          "num": "2",
+          "name": "2",
+          "x": 455,
+          "y": 190
+        },
+        {
+          "ref": "R27",
+          "num": "2",
+          "name": "2",
+          "x": 513,
+          "y": 190
+        },
+        {
+          "ref": "R8",
+          "num": "2",
+          "name": "2",
+          "x": 571,
+          "y": 190
+        },
+        {
+          "ref": "C18",
+          "num": "1",
+          "name": "1",
+          "x": 755,
+          "y": 190
+        },
+        {
+          "ref": "R16",
+          "num": "2",
+          "name": "2",
+          "x": 813,
+          "y": 190
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "STAGE1",
+      "pins": [
+        {
+          "ref": "R32",
+          "num": "2",
+          "name": "2",
+          "x": 403,
+          "y": 310
+        },
+        {
+          "ref": "R9",
+          "num": "1",
+          "name": "1",
+          "x": 663,
+          "y": 310
+        },
+        {
+          "ref": "C3",
+          "num": "1",
+          "name": "1",
+          "x": 455,
+          "y": 230
+        },
+        {
+          "ref": "R27",
+          "num": "1",
+          "name": "1",
+          "x": 513,
+          "y": 230
+        },
+        {
+          "ref": "R8",
+          "num": "1",
+          "name": "1",
+          "x": 571,
+          "y": 230
+        }
+      ],
+      "flags": 0,
+      "auto": false
+    },
+    {
+      "name": "VIN",
+      "pins": [
+        {
+          "ref": "J4",
+          "num": "1",
+          "name": "VIN",
+          "x": 110,
+          "y": 310
+        },
+        {
+          "ref": "R32",
+          "num": "1",
+          "name": "1",
+          "x": 363,
+          "y": 310
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    },
+    {
+      "name": "VOUT",
+      "pins": [
+        {
+          "ref": "R9",
+          "num": "2",
+          "name": "2",
+          "x": 703,
+          "y": 310
+        },
+        {
+          "ref": "C18",
+          "num": "2",
+          "name": "2",
+          "x": 755,
+          "y": 230
+        },
+        {
+          "ref": "R16",
+          "num": "1",
+          "name": "1",
+          "x": 813,
+          "y": 230
+        },
+        {
+          "ref": "J8",
+          "num": "1",
+          "name": "VOUT",
+          "x": 930,
+          "y": 310
+        }
+      ],
+      "flags": 1,
+      "auto": false
+    }
+  ]
+}

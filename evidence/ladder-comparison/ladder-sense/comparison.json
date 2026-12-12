@@ -1,0 +1,122 @@
+{
+  "mode": "live",
+  "caseId": "ladder-sense",
+  "source": {
+    "stamp": {
+      "project": "0a8c4e93975bb5e3ae5aee764b877c0d2b3079abb4839437ae61d561792eb673",
+      "schematic": "4cab8107e5ecac175b5cae10c803ec543e6c93ea11ca74b579f7bfd61c0ff373"
+    },
+    "deck": "50a72fa93ac35aae99fdacae206aeafe189c851a3ffb384ae9ad5dcb717c3431"
+  },
+  "measurement": {
+    "input": "VIN",
+    "output": "VOUT",
+    "hz": 1000,
+    "minDb": -60,
+    "toleranceDb": 0.1
+  },
+  "trialBudget": 3,
+  "outcomes": [
+    {
+      "strategy": "topology",
+      "accepted": [
+        "R71",
+        "R5"
+      ],
+      "initialParts": 9,
+      "finalParts": 7,
+      "attempts": 3,
+      "simulations": 4,
+      "originalDb": -61.1973433936401,
+      "finalDb": -61.197205239967836,
+      "maxDeviationDb": 0.0005524356431507726,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R71",
+          "decision": "accepted",
+          "maxDeviationDb": 0
+        },
+        {
+          "ref": "R5",
+          "decision": "accepted",
+          "maxDeviationDb": 0.0005524356431507726
+        },
+        {
+          "ref": "R8",
+          "decision": "rejected",
+          "maxDeviationDb": 10.038495332507757
+        }
+      ]
+    },
+    {
+      "strategy": "heuristic",
+      "accepted": [
+        "R71",
+        "R16"
+      ],
+      "initialParts": 9,
+      "finalParts": 7,
+      "attempts": 3,
+      "simulations": 4,
+      "originalDb": -61.1973433936401,
+      "finalDb": -61.1972443972965,
+      "maxDeviationDb": 0.00039585501254180144,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R71",
+          "decision": "accepted",
+          "maxDeviationDb": 0
+        },
+        {
+          "ref": "R27",
+          "decision": "rejected",
+          "maxDeviationDb": 0.1534122530540145
+        },
+        {
+          "ref": "R16",
+          "decision": "accepted",
+          "maxDeviationDb": 0.00039585501254180144
+        }
+      ]
+    },
+    {
+      "strategy": "adaptive",
+      "accepted": [
+        "R71",
+        "R16",
+        "R5"
+      ],
+      "initialParts": 9,
+      "finalParts": 6,
+      "attempts": 3,
+      "simulations": 4,
+      "originalDb": -61.1973433936401,
+      "finalDb": -61.19713641990771,
+      "maxDeviationDb": 0.0008276289776603107,
+      "worstFrequencyHz": 500,
+      "reproduced": true,
+      "trials": [
+        {
+          "ref": "R71",
+          "decision": "accepted",
+          "maxDeviationDb": 0
+        },
+        {
+          "ref": "R16",
+          "decision": "accepted",
+          "maxDeviationDb": 0.00039585501254180144
+        },
+        {
+          "ref": "R5",
+          "decision": "accepted",
+          "maxDeviationDb": 0.0008276289776603107
+        }
+      ],
+      "model": "gpt-6.2-sol"
+    }
+  ]
+}

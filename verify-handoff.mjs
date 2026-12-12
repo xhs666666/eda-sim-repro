@@ -1,0 +1,163 @@
+import { createHash } from "node:crypto";
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { passiveValue, readProject } from "./project-source.mjs";
+import { simulate } from "./repro.mjs";
+import { compareSweeps, readSweep } from "./sweep-check.mjs";
+import { compareAcceptance, validateMeasurement } from "./acceptance.mjs";
+
+const manifestName = "manifest.json";
+const format = "jlc-sim-repro/evidence-v1";
+const projectPattern = /^(original|trial(?:-[1-6])?)\/\1\.eprj3$/;
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+
+export function buildEvidenceManifest(files) {
+  return Buffer.from(JSON.stringify({
+    format,
+    entries: Object.keys(files).sort().map(path => ({
+      path, bytes: files[path].length, sha256: digest(files[path]),
+    })),
+  }, null, 2) + "\n");
+}
+
+function inside(root, path) {
+  if (typeof path !== "string" || !path.split("/").every(piece =>
+    /^[A-Za-z0-9_.-]+$/.test(piece) && piece !== "." && piece !== "..")) {
+    throw new Error("证据文件路径无效");
+  }
+  const file = join(root, path);
+  if (realpathSync(file) !== file || !lstatSync(file).isFile()) {
+    throw new Error("证据文件必须是交接目录中的普通文件");
+  }
+  return file;
+}
+
+function verifyManifest(root) {
+  let manifestFile;
+  try {
+    manifestFile = inside(root, manifestName);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  if (manifest.format !== format || !Array.isArray(manifest.entries) || !manifest.entries.length) {
+    throw new Error("不支持的证据清单格式");
+  }
+  const paths = new Set();
+  for (const { path, bytes, sha256 } of manifest.entries) {
+    if (path === manifestName || paths.has(path)) throw new Error("证据清单含重复文件");
+    paths.add(path);
+    const content = readFileSync(inside(root, path));
+    if (content.length !== bytes || digest(content) !== sha256) throw new Error("文件内容与清单不一致：" + path);
+  }
+  return paths;
+}
+
+const sortPins = pins => pins.sort(([a], [b]) => a.localeCompare(b, "en"));
+const pinsFor = components => sortPins(components.flatMap(part =>
+  part.pins.map((node, index) => [part.ref + "." + (index + 1), node])));
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function verifySavedProject(project, measurement, requireFile) {
+  const name = project.match(projectPattern)?.[1];
+  if (!name) throw new Error("无法定位交接工程");
+  const path = requireFile(project);
+  const receipt = JSON.parse(readFileSync(requireFile(name + "-readback.json"), "utf8"));
+  const imported = readProject(path, measurement);
+  const parts = imported.components.filter(part => !part.ref.startsWith("J"));
+  const expectedPins = sortPins(receipt.nets.flatMap(net =>
+    net.pins.map(pin => [pin.ref + "." + pin.num, net.name])));
+  if (receipt.project !== project || imported.stamp.schematic !== receipt.schematicSha256 ||
+      !equal(pinsFor(imported.components), expectedPins) || expectedPins.length !== receipt.pinCount) {
+    throw new Error(name + " 的已保存原理图或逐脚连接与回读记录不一致");
+  }
+  const expectedValues = new Map(receipt.parts.map(part => [
+    part.ref, passiveValue(part.value, part.ref.startsWith("R") ? "Ω" : "F"),
+  ]));
+  if (expectedValues.size !== parts.length || parts.some(part => Number(part.value) !== expectedValues.get(part.ref))) {
+    throw new Error(name + " 的阻容参数与回读记录不一致");
+  }
+  return { ...imported, parts, name };
+}
+
+export async function verifyHandoff(directory) {
+  const root = realpathSync(directory);
+  const listed = verifyManifest(root);
+  const requireFile = path => {
+    if (listed && !listed.has(path)) throw new Error("证据清单缺少：" + path);
+    return inside(root, path);
+  };
+  const report = JSON.parse(readFileSync(requireFile("result.json"), "utf8"));
+  const { measurement } = report;
+  validateMeasurement(measurement);
+  if (report.baseline?.project !== "original/original.eprj3" || typeof report.selected !== "string") {
+    throw new Error("交接记录缺少原始工程或选中工程");
+  }
+  const baseline = verifySavedProject(report.baseline.project, measurement, requireFile);
+  if (baseline.stamp.schematic !== report.baseline.schematicSha256 ||
+      pinsFor(baseline.components).length !== report.baseline.pinCount) {
+    throw new Error("原始工程与运行报告的基线身份不一致");
+  }
+  const selected = report.selected === report.baseline.project
+    ? baseline : verifySavedProject(report.selected, measurement, requireFile);
+  const knownShunts = new Set(baseline.spec.others.map(part => part.id));
+  const removed = report.accepted ?? (selected === baseline ? [] : [report.trial]);
+  if (!Array.isArray(removed) || new Set(removed).size !== removed.length ||
+      removed.some(ref => !knownShunts.has(ref)) || (selected === baseline && removed.length)) {
+    throw new Error("交接记录的删减位号无效");
+  }
+  const remaining = baseline.components.filter(part => !removed.includes(part.ref));
+  const actualValues = new Map(selected.parts.map(part => [part.ref, part.value]));
+  if (!equal(pinsFor(remaining), pinsFor(selected.components)) ||
+      remaining.some(part => part.value !== undefined && actualValues.get(part.ref) !== part.value) ||
+      (report.finalPartCount !== undefined && report.finalPartCount !== selected.parts.length)) {
+    throw new Error("选中工程与声明的删减范围不一致");
+  }
+
+  const work = mkdtempSync(join(tmpdir(), "jlc-handoff-"));
+  try {
+    const measure = async (saved, archived, label) => {
+      const waveform = saved.name + "-waveform.csv";
+      requireFile(waveform);
+      const evaluated = await simulate({ parts: saved.parts }, measurement, work, label);
+      const rows = readSweep(work, label);
+      const archivedSweep = compareSweeps(readSweep(root, saved.name), rows, 1e-8);
+      if (!archivedSweep.passed || !archived || !compareAcceptance(evaluated, archived).passed ||
+          evaluated.checks?.some((check, index) => !Number.isFinite(archived.checks[index].db) ||
+            Math.abs(check.db - archived.checks[index].db) > 1e-8) ||
+          !Number.isFinite(archived.db) || Math.abs(evaluated.db - archived.db) > 1e-8) {
+        throw new Error(saved.name + " 的复算读数或曲线与随附记录不一致");
+      }
+      if (!saved.unchanged()) throw new Error(saved.name + " 的工程在复核中发生变化");
+      return { evaluated, rows };
+    };
+    const before = await measure(baseline, report.original, "original");
+    const after = selected === baseline ? before : await measure(selected, report.current ?? report.reproduced, "selected");
+    const sweep = compareSweeps(before.rows, after.rows, measurement.toleranceDb);
+    if (!sweep.passed || !compareAcceptance(before.evaluated, after.evaluated).passed) {
+      throw new Error("选中工程无法在给定容差内复现原验收结果");
+    }
+    return {
+      verified: true, manifestFilesVerified: listed?.size ?? null, selected: report.selected, removed, measurement,
+      baseline: { db: before.evaluated.db, failed: before.evaluated.failed, passives: baseline.parts.length },
+      handoff: { db: after.evaluated.db, failed: after.evaluated.failed, passives: selected.parts.length },
+      ...(before.evaluated.checks ? { baselineChecks: before.evaluated.checks, handoffChecks: after.evaluated.checks } : {}),
+      sweep,
+    };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    if (process.argv.length !== 3) throw new Error("用法：node " + basename(process.argv[1]) + " <解压后的证据目录>");
+    console.log(JSON.stringify(await verifyHandoff(process.argv[2]), null, 2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
