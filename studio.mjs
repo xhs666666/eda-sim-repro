@@ -1,3 +1,4 @@
+import { analyze } from "./active.mjs";
 import { exportMinimum } from "./export-minimum.mjs";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -69,10 +70,15 @@ function artifact(res, id, file) {
   if (file === "evidence.zip") {
     const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
     const files = {};
+    const activeFilter = report.format === "active-070";
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const name = entry.name;
-      if (entry.isDirectory() && /^(original|trial-[1-6])$/.test(name)) {
+      if (entry.isDirectory() && (/^(original|trial-[1-6])$/.test(name) || (activeFilter && name==="selected"))) {
         Object.assign(files, projectFiles(join(dir, name), name));
+      }
+      if (entry.isFile() && activeFilter &&
+          /^(selected-readback\.json|trace-[0-3]\.json|ideal-[0-3]\.(cir|csv)|vendor-[0-3]\.template)$/.test(name)) {
+        files[name] = readFileSync(join(dir,name));
       }
       if (entry.isFile() && (/^(original|handoff|trial-[1-6])(?:\.cir|-readback\.json|-waveform\.csv)$/.test(name) || modelTurn.test(name) ||
         ["result.json", "source.cir", "model-input.txt", "model-reply.json"].includes(name))) {
@@ -88,11 +94,13 @@ function artifact(res, id, file) {
     }
     files["README.txt"] = Buffer.from([
       "嘉立创 EDA 仿真复验证据",
-      "保留工程 " + report.selected,
+      "保留工程 " + (activeFilter ? report.selected.project : report.selected),
+      ...(activeFilter ? ["OPAx333 为带告警的历史波形回放，理想跟随器由本机独立复算。仅供排查。"] : []),
       ...(report.source?.type === "spice-ac" ? ["含本地原始网表 source.cir，分享前请检查文件内容。波形为独立 ngspice 复算。"] : []),
       ...(report.planSource === "exhaustive" ? ["独立枚举生成的最小方案，不计为 AI 试删结果。"] : []),
       "result.json 记录验收条件、候选和判定。",
-      "各工程附对应的网表、逐脚回读和实测扫频 CSV。",
+      activeFilter ? "含逐脚回读、理想网表与幅相 CSV、厂商模板及历史记录，不含厂商模型。"
+        : "各工程附对应的网表、逐脚回读和实测扫频 CSV。",
       "在参赛源码目录安装依赖，再运行 node verify-handoff.mjs <证据解压目录>。",
       "manifest.json 供交接时核对文件字节。",
     ].join("\n") + "\n");
@@ -101,6 +109,9 @@ function artifact(res, id, file) {
   }
   if (file === "project.zip") {
     const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    if (report.format==="active-070" && report.selected?.project==="selected/selected.eprj3") {
+      return sendZip(res,projectFiles(join(dir,"selected"),"selected"),"sallen-key-review.zip");
+    }
     if (!/^(original|trial-[1-6])\/(original|trial-[1-6])\.eprj3$/.test(report.selected)) {
       throw new Error("无法定位保存的工程");
     }
@@ -141,6 +152,10 @@ export async function handle(req, res) {
         }
         const input = await readInput(req);
         const path = join(runs, id);
+        if (input.caseId==="active-070") {
+          if (Object.keys(input).length!==1) throw Error("有源回放仅支持固定样板与原始扫频条件");
+          return json(res,200,{id,...await analyze(path)});
+        }
         const live = input.strategy === "model";
         const replay = input.strategy === "replay";
         if (replay) {

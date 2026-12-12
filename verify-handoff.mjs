@@ -94,6 +94,10 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
     return inside(root, path);
   };
   const report = JSON.parse(readFileSync(requireFile("result.json"), "utf8"));
+  if (report.format==="active-070") {
+    const {verifyActive}=await import("./active.mjs");
+    return {...await verifyActive(root,report,requireFile), manifestFilesVerified:listed?.size??null};
+  }
   const { measurement } = report;
   validateMeasurement(measurement);
   if (report.baseline?.project !== "original/original.eprj3" || typeof report.selected !== "string") {

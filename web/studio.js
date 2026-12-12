@@ -256,7 +256,8 @@ function traceRow(step, original) {
   if (step) {
     const tag = document.createElement("span");
     tag.className = "status " + step.decision;
-    tag.textContent = labels[step.decision];
+    tag.textContent = active.format==="active-070"
+      ? (step.decision==="accepted" ? "候选" : "拒绝") : labels[step.decision];
     heading.append(tag);
   }
   const gain = document.createElement("span");
@@ -329,16 +330,31 @@ node("build-minimum").addEventListener("click", async () => {
   }
 });
 
+function activeReport(data) {
+  const base = data.combinations[0], chosen = data.combinations[data.selected.mask];
+  const steps = data.combinations.slice(1).map(c => ({
+    ref:c.removed.join(" + "), db:c.vendor.db, sweep:c.vendor.sweep, waveform:c.waveform,
+    decision:c.accepted ? "accepted" : "rejected",
+    reason:"理想跟随器 " + db(c.ideal.db,3) + " · 回放相位最大偏差 " +
+      c.vendor.maxPhaseDeg.toFixed(2) + "° · " + c.warnings.length + " 条告警",
+  }));
+  return {...data, title:"Sallen-Key 有源低通", source:{type:"active-070"},
+    original:base.vendor, current:chosen.vendor, accepted:chosen.removed,
+    finalPartCount:data.handoff.parts.length, steps};
+}
+
 function renderReport() {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
   assign("report-title", title + (replay ? " · 历史回放" : ""));
-  const origin = source.type === "spice-ac"
+  const isFilter = active.format === "active-070";
+  assign("trace-heading", isFilter ? "独立删减组合" : "试删记录");
+  const origin = isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
-    " · 增益下限 " + db(measurement.minDb) + (steps.length ? " · " + strategies[planSource] : ""));
+    " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : steps.length ? " · " + strategies[planSource] : ""));
   assign("baseline-value", db(original.db));
   assign("selected-value", db(current.db));
   assign("part-count", baseline.parts.length + " → " + finalPartCount);
@@ -348,6 +364,11 @@ function renderReport() {
   assign("verdict-note", !original.failed ? "无需启动试删" : accepted.length ? "删去 " + accepted.join("、") + " 后仍可复现超限" :
     steps.length ? "本轮候选均未获接受" : "未识别到可试删支路");
 
+  if (isFilter) {
+    decision.className = "decision warning";
+    assign("verdict","求解待复核");
+    assign("verdict-note","仅删 " + accepted.join("、") + " · 保留原告警");
+  }
   for (const [link, file] of [["download", "project.zip"], ["evidence-link", "evidence.zip"],
     ["report-link", "result.json"], ["baseline-csv", "original-waveform.csv"]]) node(link).href = artifact(id, file);
   node("summary").hidden = node("report-actions").hidden = node("trace-note").hidden = node("data-links").hidden = false;
@@ -402,18 +423,23 @@ function renderReport() {
   canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
-  selectStep(steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
+  selectStep(isFilter ? steps.find(step=>step.decision==="accepted") : steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
 }
 
 function switchSource() {
   const imported = form.elements.source.value === "import";
-  node("sample-control").hidden = node("model-control").hidden = imported;
+  const filter = !imported && form.elements.caseId.value === "active-070";
+  node("sample-control").hidden = imported;
+  node("model-control").hidden = imported || filter;
+  node("active-settings").hidden = !filter;
+  node("passive-settings").hidden = node("passive-settings").disabled = filter;
+  localButton.textContent = filter ? "复算理想电路并回放运放波形" : "运行本机复验";
   replayButton.hidden = node("replay-hint").hidden = imported ||
     !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
   form.elements.project.required = imported;
-  localButton.classList.toggle("primary", imported);
-  localButton.classList.toggle("secondary", !imported);
+  localButton.classList.toggle("primary", imported || filter);
+  localButton.classList.toggle("secondary", !imported && !filter);
 }
 
 form.addEventListener("change", switchSource);
@@ -424,9 +450,10 @@ form.addEventListener("submit", async event => {
   event.preventDefault();
   if (localButton.disabled) return;
   const fields = Object.fromEntries(new FormData(form));
+  const filter = fields.source === "sample" && fields.caseId === "active-070";
   const useModel = event.submitter === modelButton;
   const replay = event.submitter === replayButton;
-  if ((useModel || replay) && fields.order.trim()) {
+  if ((useModel || replay) && fields.order?.trim()) {
     status("请清空手工试删顺序，或选择运行本机复验。", true);
     return;
   }
@@ -436,15 +463,15 @@ form.addEventListener("submit", async event => {
   notice(active ? "新一轮复验正在运行。当前显示的是上一次结果。" : "");
   if (!active) assign("chart-placeholder", "正在生成实测曲线");
   try {
-    const extra = fields.acceptance.trim() ? JSON.parse(fields.acceptance) : {};
+    const extra = fields.acceptance?.trim() ? JSON.parse(fields.acceptance) : {};
     if (!extra || typeof extra !== "object" || Array.isArray(extra) ||
         Object.keys(extra).some(key => key !== "sweep" && key !== "checks")) {
       throw new Error("验收配置 JSON 仅接受 sweep 和 checks。");
     }
     const response = await fetch("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        caseId: fields.caseId, project: fields.source === "import" ? fields.project : undefined,
+      body: JSON.stringify(filter ? {caseId:fields.caseId} : {
+        caseId: fields.source === "sample" ? fields.caseId : undefined, project: fields.source === "import" ? fields.project : undefined,
         strategy: useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
         input: fields.input, output: fields.output, order: fields.order,
         hz: Number(fields.hz), minDb: Number(fields.minDb), toleranceDb: Number(fields.toleranceDb),
@@ -453,9 +480,11 @@ form.addEventListener("submit", async event => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "运行失败");
-    active = data;
+    active = filter ? activeReport(data) : data;
     renderReport();
-    notice("");
+    notice(filter ? "原版理想跟随器在 1 kHz 为 " + db(data.combinations[0].ideal.db,3) +
+      "。图中曲线来自 OPAx333 归档，原版有 " + data.combinations[0].warnings.length +
+      " 条收敛告警。候选仅供复现排查，详见完整证据。" : "");
     status(replay ? "历史回放完成，本次没有请求模型。" : useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
   } catch (error) {
     status(error.message, true);

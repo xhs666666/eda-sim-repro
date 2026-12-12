@@ -37,6 +37,7 @@
           <label class="field" id="sample-control">验收案例
             <select name="caseId">
               <option value="mixed-branches">可删旁路与必要负载</option>
+              <option value="active-070">有源低通 · OPA333 与理想跟随器</option>
               <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
               <option value="ladder-sense" data-min-db="-60">高阻采集 · 级间负载</option>
               <option value="ladder-loads" data-min-db="-25">两级滤波 · 多支路</option>
@@ -53,6 +54,13 @@
           </label>
 
           <div class="control-divider"></div>
+          <div id="active-settings" hidden>
+            <h3>二阶 Sallen-Key 低通</h3>
+            <p class="audit-help">供电 3.3 V，输入偏置 1.65 V。固定负反馈和输出负载，比较 R3、R4 的四种组合。</p>
+            <p class="audit-help">1 Hz 至 10 kHz 共 201 点。1 kHz 增益下限 −45 dB，整段容差 0.1 dB 和 1°。</p>
+            <p class="audit-help">本机计算理想跟随器，OPAx333 使用带求解告警的归档波形。</p>
+          </div>
+          <fieldset id="passive-settings">
           <h3>验收条件</h3>
           <div class="pair">
             <label class="field">输入网<input name="input" value="VIN" spellcheck="false" required></label>
@@ -75,6 +83,7 @@
           </details>
           <label class="audit-option"><input type="checkbox" name="audit" checked>核对最小规模</label>
           <small class="audit-help">额外复算所有接地电阻组合，最多 256 组。原工程已达标时跳过。</small>
+          </fieldset>
         </fieldset>
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
         <div id="model-control" class="model-control">

@@ -1,5 +1,9 @@
 export function readbackTargets(report,selectedOnly=false) {
   const original="original/original.eprj3";
+  if (report.format==="active-070") {
+    if (report.baseline?.project!==original || report.selected?.project!=="selected/selected.eprj3") throw Error("Invalid active project pair");
+    return [["original",report.baseline],["selected",report.selected]];
+  }
   if (report.baseline?.project!==original || typeof report.selected!=="string") throw new Error("Missing saved project identity");
   const paths = new Set([original]);
   if (!selectedOnly) {
