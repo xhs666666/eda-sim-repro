@@ -199,3 +199,12 @@ h1 { font-size: 1.75rem; letter-spacing: -.025em; line-height: 1.24; overflow-wr
   .cursor-tools { flex-wrap: wrap; gap: 4px 8px; }
   .cursor-tools input { min-width: 54px; flex-basis: 55px; }
 }
+
+.audit-option { display:flex; align-items:center; gap:7px; font-size:.82rem; font-weight:630; margin-top:13px; }
+.audit-option input { width:15px; height:15px; margin:0; }
+.audit-help { display:block; color:var(--muted); font-size:.73rem; line-height:1.55; margin-top:5px; }
+#run-replay { margin-top:8px; }
+#minimum-title { color:var(--pass); }
+.subset-list summary { padding:11px 15px; border-top:1px solid var(--line); font-size:.8rem; color:var(--accent); }
+.feasible { background:var(--selection); color:var(--pass); }
+#minimum-action { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:.8rem; margin-top:10px; }

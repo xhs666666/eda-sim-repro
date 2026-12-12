@@ -114,9 +114,7 @@ function deckFor(circuit, measurement) {
   ].join("\n") + "\n";
 }
 
-export async function simulate(circuit, measurement, work, suffix) {
-  const deck = deckFor(circuit, measurement);
-  writeFileSync(join(work, `${suffix}.cir`), deck);
+export async function solveAC(deck) {
   const sim = new Simulation();
   let result;
   try {
@@ -127,6 +125,13 @@ export async function simulate(circuit, measurement, work, suffix) {
     await sim.stop?.();
   }
   if (!result?.data || !result.header.includes("AC Analysis")) throw new Error("No valid AC waveform");
+  return result;
+}
+
+export async function simulate(circuit, measurement, work, suffix) {
+  const deck = deckFor(circuit, measurement);
+  writeFileSync(join(work, `${suffix}.cir`), deck);
+  const result = await solveAC(deck);
   json(join(work, `${suffix}-waveform.json`), result);
   const vector = name => result.data.find(row => row.name.toLowerCase() === name.toLowerCase())?.values;
   const frequencies = vector("frequency");

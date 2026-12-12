@@ -1,13 +1,14 @@
+import { exportMinimum } from "./export-minimum.mjs";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { zipSync } from "fflate";
 import { reduceProject } from "./reduce.mjs";
 import { proposeSample } from "./studio-model.mjs";
 import { cases } from "./cases.mjs";
-import { compareLadder } from "./ladder-bench.mjs";
+import { compareLadder, archivedCase } from "./ladder-bench.mjs";
 import { buildEvidenceManifest } from "./verify-handoff.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -88,6 +89,7 @@ function artifact(res, id, file) {
     files["README.txt"] = Buffer.from([
       "嘉立创 EDA 仿真复验证据",
       "保留工程 " + report.selected,
+      ...(report.planSource === "exhaustive" ? ["独立枚举生成的最小方案，不计为 AI 试删结果。"] : []),
       "result.json 记录验收条件、候选和判定。",
       "各工程附对应的网表、逐脚回读和实测扫频 CSV。",
       "在参赛源码目录安装依赖，再运行 node verify-handoff.mjs <证据解压目录>。",
@@ -114,11 +116,12 @@ function artifact(res, id, file) {
   return json(res, 404, { error: "没有这个结果文件" });
 }
 
-createServer(async (req, res) => {
+export async function handle(req, res) {
   if (req.headers.host !== allowedHost) return json(res, 403, { error: "请使用本机工作台地址" });
   const route = new URL(req.url, `http://${allowedHost}`).pathname;
   try {
-    if (req.method === "POST" && route === "/api/run") {
+    const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
+    if (req.method === "POST" && (route === "/api/run" || createMinimum)) {
       if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||
           !req.headers["content-type"]?.startsWith("application/json")) {
         return json(res, 403, { error: "请在本机工作台发起复验" });
@@ -127,12 +130,26 @@ createServer(async (req, res) => {
       active = true;
       try {
         const id = randomUUID();
+        if (createMinimum) {
+          const source = join(runs,createMinimum[1]);
+          const summary = join(source,"comparison.json");
+          const strategy = existsSync(summary) ? JSON.parse(readFileSync(summary,"utf8")).outcomes.at(-1).strategy : "";
+          if (!["","topology","heuristic","adaptive"].includes(strategy)) throw new Error("缺少策略记录");
+          const {report} = await exportMinimum(join(source,strategy),join(runs,id));
+          return json(res,200,{id, finalParts:report.finalPartCount, selected:report.selected});
+        }
         const input = await readInput(req);
         const path = join(runs, id);
         const live = input.strategy === "model";
+        const replay = input.strategy === "replay";
+        if (replay) {
+          if (input.project || input.order?.trim()) throw new Error("历史回放只支持原始样板和默认顺序");
+          archivedCase(input.caseId);
+          input.audit = true;
+        }
         if (!input.project && !input.order?.trim() && Object.hasOwn(cases, input.caseId) && cases[input.caseId].ladder) {
           const { comparison, report } = await compareLadder({
-            mode: live ? "live" : "rules", target: path, caseId: input.caseId, settings: input,
+            mode: live ? "live" : replay ? "replay" : "rules", target: path, caseId: input.caseId, settings: input,
           });
           return json(res, 200, { id, ...report, comparison });
         }
@@ -153,4 +170,8 @@ createServer(async (req, res) => {
     const message = error.code === "ENOENT" ? "找不到工程或结果文件，请核对路径" : error.message;
     return json(res, 422, { error: message });
   }
-}).listen(port, "127.0.0.1", () => console.log(`仿真复现工作台 http://${allowedHost}`));
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  createServer(handle).listen(port, "127.0.0.1", () => console.log(`仿真复现工作台 http://${allowedHost}`));
+}

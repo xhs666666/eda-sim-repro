@@ -40,6 +40,7 @@
               <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
               <option value="ladder-sense" data-min-db="-60">高阻采集 · 级间负载</option>
               <option value="ladder-loads" data-min-db="-25">两级滤波 · 多支路</option>
+              <option value="ladder-three" data-min-db="-25">三级滤波 · 八条旁路</option>
               <option value="band-drift" data-min-db="-16">单点近似，扫频变化</option>
               <option value="remove-branch">无关旁路可以去掉</option>
               <option value="keep-load">必要负载必须保留</option>
@@ -72,6 +73,8 @@
           <details class="order"><summary>指定试删顺序</summary>
             <label class="field">元件位号 <input name="order" placeholder="R2, R3" autocomplete="off" spellcheck="false"><small>留空时按拓扑选择候选。</small></label>
           </details>
+          <label class="audit-option"><input type="checkbox" name="audit" checked>核对最小规模</label>
+          <small class="audit-help">额外复算所有接地电阻组合，最多 256 组。原工程已达标时跳过。</small>
         </fieldset>
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
         <div id="model-control" class="model-control">
@@ -79,6 +82,8 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15" r="1.7"/></svg>
             用 AI 试删并复算
           </button>
+          <button class="button secondary" id="run-replay" type="submit" hidden>回放历史 AI 决策并核验</button>
+          <small id="replay-hint" hidden>回放使用样板默认参数，在本机重算，无需账号。</small>
           <small>通过已登录的 Codex CLI 发送当前自建样板的拓扑及验收数据。</small>
         </div>
         <p id="form-message" class="form-message" role="status"></p>
@@ -167,6 +172,28 @@
           </table>
         </div>
       </section>
+      <section id="minimum" class="trace-panel comparison" aria-labelledby="minimum-title" hidden>
+        <header class="trace-heading">
+          <h2 id="minimum-title"></h2>
+          <p id="minimum-description"></p>
+          <p id="minimum-example"></p>
+          <div id="minimum-action" hidden>
+            <button type="button" id="build-minimum" class="button secondary">生成并复验最小工程</button>
+            <span id="build-progress" role="status"></span>
+            <a id="minimum-project" class="comparison-link" hidden>下载最小工程</a>
+            <a id="minimum-evidence" class="comparison-link" hidden>下载最小方案证据</a>
+          </div>
+        </header>
+        <details class="subset-list">
+          <summary>查看全部组合与拒绝依据</summary>
+          <div class="comparison-scroll" tabindex="0" aria-label="旁路组合核验">
+            <table>
+              <thead><tr><th scope="col">删除位号</th><th scope="col">最大偏差</th><th scope="col">偏差频点</th><th scope="col">判定依据</th></tr></thead>
+              <tbody id="minimum-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
       <section id="comparison" class="trace-panel comparison" aria-labelledby="comparison-title" hidden>
         <header class="trace-heading">
           <h2 id="comparison-title">同工程策略对照</h2>
@@ -174,7 +201,7 @@
         </header>
         <div class="comparison-scroll" tabindex="0" aria-label="策略对照表">
           <table>
-            <thead><tr><th scope="col">策略</th><th scope="col">阻容器件</th><th scope="col">复算次数</th><th scope="col">最大偏差</th><th scope="col">交接复算</th></tr></thead>
+            <thead><tr><th scope="col">策略</th><th scope="col">阻容器件</th><th scope="col">复算次数</th><th scope="col">最大偏差</th><th scope="col">交接复算</th><th scope="col">多留件数</th></tr></thead>
             <tbody id="comparison-rows"></tbody>
           </table>
         </div>

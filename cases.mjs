@@ -21,7 +21,20 @@ const loadedLadder = identifyLadder([
   item("R5", 150000, "VOUT", "GND"),
 ], loadedMeasurement);
 
+const threeStage = identifyLadder([
+  item("J1", "AC input", "VIN"), item("J2", "AC probe", "VOUT"),
+  item("R11", 3300, "S1", "VIN"), item("R12", 4700, "S1", "S2"), item("R13", 6800, "S2", "VOUT"),
+  item("C1", 1e-7, "GND", "S1"), item("C2", 1e-7, "S2", "GND"), item("C3", 1e-7, "VOUT", "GND"),
+  item("R91", 68000, "VIN", "GND"), item("R92", 33000, "GND", "VIN"),
+  item("R21", 15000, "S1", "GND"), item("R22", 2.2e6, "S1", "GND"),
+  item("R31", 12000, "S2", "GND"), item("R32", 1e6, "S2", "GND"),
+  item("R41", 3300, "VOUT", "GND"), item("R42", 470000, "VOUT", "GND"),
+], ladderMeasurement);
+
 export const cases = {
+  "ladder-three": {
+    ...threeStage, title: "三级滤波 · 八条旁路", measurement: ladderMeasurement,
+  },
   "ladder-criteria": {
     ...ladder,
     title: "多指标复现 · 同一失败与新超差",

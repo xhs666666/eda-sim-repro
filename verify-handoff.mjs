@@ -1,3 +1,4 @@
+import { auditMinimum } from "./minimum.mjs";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,7 +84,7 @@ function verifySavedProject(project, measurement, requireFile) {
   return { ...imported, parts, name };
 }
 
-export async function verifyHandoff(directory) {
+export async function verifyHandoff(directory, { audit = false } = {}) {
   const root = realpathSync(directory);
   const listed = verifyManifest(root);
   const requireFile = path => {
@@ -140,7 +141,13 @@ export async function verifyHandoff(directory) {
     if (!sweep.passed || !compareAcceptance(before.evaluated, after.evaluated).passed) {
       throw new Error("选中工程无法在给定容差内复现原验收结果");
     }
+    const minimum = (audit || Object.hasOwn(report,"minimum")) && before.evaluated.failed
+      ? await auditMinimum(baseline, measurement, removed, before.rows, after.rows) : undefined;
+    if (Object.hasOwn(report,"minimum") && !equal(minimum,report.minimum)) {
+      throw new Error("最小规模记录与重新枚举结果不一致");
+    }
     return {
+      ...(minimum ? { minimum } : {}),
       verified: true, manifestFilesVerified: listed?.size ?? null, selected: report.selected, removed, measurement,
       baseline: { db: before.evaluated.db, failed: before.evaluated.failed, passives: baseline.parts.length },
       handoff: { db: after.evaluated.db, failed: after.evaluated.failed, passives: selected.parts.length },
@@ -154,8 +161,8 @@ export async function verifyHandoff(directory) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    if (process.argv.length !== 3) throw new Error("用法：node " + basename(process.argv[1]) + " <解压后的证据目录>");
-    console.log(JSON.stringify(await verifyHandoff(process.argv[2]), null, 2));
+    if (process.argv.length !== 3 && !(process.argv.length === 4 && process.argv[3] === "--audit")) throw new Error("用法：node " + basename(process.argv[1]) + " <解压后的证据目录> [--audit]");
+    console.log(JSON.stringify(await verifyHandoff(process.argv[2], {audit:process.argv[3] === "--audit"}), null, 2));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

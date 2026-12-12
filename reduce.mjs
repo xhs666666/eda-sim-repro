@@ -1,3 +1,4 @@
+import { verifyHandoff } from "./verify-handoff.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cases } from "./cases.mjs";
@@ -130,5 +131,9 @@ export async function reduceProject(body, work, propose, choose) {
     finalPartCount: baseline.parts.length - accepted.length,
   };
   writeFileSync(join(work, "result.json"), JSON.stringify(report, null, 2) + "\n");
+  if (body.audit === true && original.failed) {
+    report.minimum = (await verifyHandoff(work, {audit:true})).minimum;
+    writeFileSync(join(work, "result.json"), JSON.stringify(report, null, 2) + "\n");
+  }
   return report;
 }

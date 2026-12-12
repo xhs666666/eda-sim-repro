@@ -4,9 +4,47 @@
 
 拟报 **AI Agent 赛道 · AI 辅助电路仿真**。#嘉立创EDA AI生态热身赛
 
+## 0.5.1 快速复验
+
+先看一个交接问题。三级 RC 滤波器有 14 个阻容件，1 kHz 增益低于 −25 dB。只允许删接地电阻，保留原来的超差和整段曲线。按阻值和拓扑试三次后还有 11 件。还能再少吗？
+
+在 Node.js 22 及以上版本运行下列命令。安装依赖需要网络或完整缓存。复验不需要模型账号、嘉立创客户端或另外安装 ngspice。
+
+```sh
+npm ci --ignore-scripts
+npm run review
+```
+
+程序重建嘉立创样板，运行独立 ngspice，回放三组已保存的模型决策，另跑一组三级规则对照。最后从写盘工程复验结果，输出目录为 `runs/review-*/`，汇总见 `summary.json`。每次使用新目录。异常时返回非零退出码。
+
+| 条件 | 固定顺序 | 阻值与拓扑 | 历史 AI 回放 | 全组合最少保留 | 合格组合数（含不删） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 高阻采集 | 7 | 7 | 6 | 6 | 8 / 32 |
+| 两级滤波 | 8 | 6 | 6 | 6 | 8 / 32 |
+| 多指标复现 | 8 | 8 | 8 | 8 | 2 / 32 |
+| 三级滤波 | 12 | 11 | 未测试 | 9 | 32 / 256 |
+
+前三列每种策略最多试删三次，含基线的复算次数见 [实测摘要](evidence/minimum-051/summary.json)。两级滤波和多指标复现共用一套电路，验收条件不同。历史回复来自旧版 OpenAI 实验。本轮核对的是结构化输入、拓扑、已用预算和逐轮实测反馈，未重新请求模型。回放不能证明本版实时模型兼容性。
+
+三级样板完整核验需额外枚举 256 个组合。最小方案同时移除 R22、R32、R42、R91 和 R92，保留 9 件。原版与该方案 1 kHz 增益分别为 −34.887713 和 −34.866344 dB，201 个频点中最大偏差 0.043264 dB。**三次单件试删最多删三件，无法达到这个五件删减结果。** [下载原版、最小工程与复验证据](evidence/minimum-051/three-stage.zip)，解压后打开 `trial-1/trial-1.eprj3`，保留同目录下的 `sch/`。
+
+### 如何核对自己的工程
+
+运行 `npm run studio` 后选择「本地工程」，填写原理图路径、测点与超差判据，勾选「核对最小规模」。工作台列出每组删除位号、最大偏差、发生频率和发生变化的验收项。原基线已达标时跳过。若还有更小方案，点击「生成并复验最小工程」，会得到单独的工程和证据下载入口，原策略输出保留。历史 AI 回放仅对表格前三个内置样板开放，使用默认条件，回放自动附带组合核验。
+
+```sh
+node verify-handoff.mjs evidence/ladder-comparison/ladder-loads/topology --audit
+node export-minimum.mjs evidence/ladder-comparison/ladder-loads/topology runs/minimum-demo
+node verify-handoff.mjs runs/minimum-demo
+```
+
+预期第一条命令返回 `minimum.gap=2`。第二条命令需使用尚不存在的新目录。第三条返回 `verified=true`、`minimum.gap=0`，工程有 6 件。带有 minimum 的交接包会自动重新枚举，旧包可用 `--audit` 临时分析。
+
+最小值只对本次测点、理想电压源、固定串联电阻与电容、至多八个可删接地电阻及指定离散频点成立。每批最多 16 组独立支路共享理想源和地，内部节点隔离。基线及选中方案另外单独复算，逐点校核。组合表比较最终状态，不要求某个删除顺序的中间状态全部合格。若有并列，列出全部并导出其中一组。未验证源电流、带外响应、器件公差或实物等效性。
+
 ## 从干净目录复现
 
-需要 Node.js 22 或更新版本。两个公开依赖分别为 [嘉立创官方工程作者工具](https://github.com/easyeda/easyeda-eprj3-skill) 和 [EEcircuit 的 ngspice 运行器](https://github.com/eelab-dev/EEcircuit-engine)。版本由锁文件固定。
+需要 Node.js 22 或更新版本。三个直接依赖分别为 fflate、 [嘉立创官方工程作者工具](https://github.com/easyeda/easyeda-eprj3-skill) 和 [EEcircuit 的 ngspice 运行器](https://github.com/eelab-dev/EEcircuit-engine)。版本由锁文件固定。
 
 ```sh
 npm ci --ignore-scripts
@@ -58,7 +96,7 @@ node ladder-bench.mjs live runs/ladder-live ladder-sense
 node ladder-bench.mjs replay runs/ladder-replay evidence/ladder-comparison/ladder-sense/adaptive ladder-sense
 ```
 
-`live` 使用已登录的 Codex CLI，两个实验样板均为本项目自建。其他工程只在本机走规则。为核实交接，程序独立打开各策略选出的 `.eprj3`，从保存文件提取元件和引脚，从头生成 ngspice 输入并复算。高阻采集样板的实测中，固定顺序和阻值规则由 9 件减至 7 件，OpenAI `gpt-6.2-sol` 由 9 件减至 6 件；另一份两级滤波样板中，模型与阻值规则均减至 6 件。两组记录均收录，模型收益应按具体工程和试删预算评估。[对照与证据](evidence/ladder-comparison)
+`live` 使用已登录的 Codex CLI，实验样板均为本项目自建。其他工程只在本机走规则。为核实交接，程序独立打开各策略选出的 `.eprj3`，从保存文件提取元件和引脚，从头生成 ngspice 输入并复算。高阻采集样板的实测中，固定顺序和阻值规则由 9 件减至 7 件，OpenAI `gpt-6.2-sol` 由 9 件减至 6 件；另一份两级滤波样板中，模型与阻值规则均减至 6 件。两组记录均收录，模型收益应按具体工程和试删预算评估。[对照与证据](evidence/ladder-comparison)
 
 ## 多指标故障复现
 

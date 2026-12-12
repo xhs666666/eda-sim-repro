@@ -1,6 +1,6 @@
 {
   "name": "jlc-sim-repro-agent",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,8 @@
   "scripts": {
     "case": "node repro.mjs",
     "studio": "node studio.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "review": "node review.mjs"
   },
   "dependencies": {
     "eecircuit-engine": "1.9.0",

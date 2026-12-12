@@ -2,6 +2,7 @@ const node = id => document.getElementById(id);
 const form = node("configuration");
 const localButton = node("run");
 const modelButton = node("run-model");
+const replayButton = node("run-replay");
 const canvas = node("chart");
 const slider = node("cursor-position");
 const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
@@ -269,9 +270,67 @@ function traceRow(step, original) {
   return row;
 }
 
+function renderMinimum(minimum) {
+  node("minimum").hidden = !minimum;
+  if (!minimum) return;
+  node("minimum-project").hidden = node("minimum-evidence").hidden = true;
+  node("build-minimum").hidden = node("build-minimum").disabled = false;
+  node("minimum-action").hidden = minimum.gap === 0;
+  assign("build-progress","");
+  const { gap, minimumParts, total, feasible, best, samples, subsets } = minimum;
+  assign("minimum-title", "最少保留 " + minimumParts + " 件 · " +
+    (gap ? "当前方案多留 " + gap + " 件" : "当前方案已达到最小规模"));
+  assign("minimum-description", "固定主路与电容，核对 " + total + " 种接地电阻组合（含原版），" +
+    feasible + " 种保持验收状态且 " + samples + " 点扫频均在容差内。组合复算单独计数。");
+  assign("minimum-example", best[0].length ? "最小方案之一可删除 " + best[0].join("、") +
+    "。下载的工程仍按本轮实际试删结果交付。" : "没有可以删除的接地电阻。");
+  const names = new Map(active.original.checks?.map(c=>[c.id,c.label]));
+  node("minimum").querySelector("details").open = false;
+  node("minimum-rows").replaceChildren(...subsets.map(s => {
+    const row = document.createElement("tr");
+    const issues = s.changed.map(id=>names.get(id) ?? id);
+    if (s.maxDeviationDb > minimum.measurement.toleranceDb) issues.push("扫频超差");
+    if (!issues.length && !s.feasible) issues.push("原超差消失");
+    if (s.feasible) row.className = "feasible";
+    for (const value of [s.removed.join("、") || "原版",db(s.maxDeviationDb,6),hz(s.atHz),
+      s.feasible ? "符合要求" : "拒绝 · " + issues.join("、")]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
+}
+
+node("build-minimum").addEventListener("click", async () => {
+  const run = active;
+  node("build-minimum").disabled = true;
+  assign("build-progress","正在独立枚举、写盘和复算…");
+  try {
+    const response = await fetch("/api/minimum/" + run.id, {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:"{}",
+    });
+    const data = await response.json();
+    if (run !== active) return;
+    if (!response.ok) throw new Error(data.error || "生成失败");
+    for (const [id,file] of [["minimum-project","project.zip"],["minimum-evidence","evidence.zip"]]) {
+      node(id).href = artifact(data.id,file);
+      node(id).hidden = false;
+    }
+    node("build-minimum").hidden = true;
+    assign("build-progress",data.finalParts + " 件方案复验通过，独立于上方试删结果。");
+  } catch (error) {
+    if (run === active) assign("build-progress",error.message);
+  } finally {
+    if (run === active) node("build-minimum").disabled = false;
+  }
+});
+
 function renderReport() {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
-  assign("report-title", title);
+  renderMinimum(active.minimum);
+  const replay = comparison?.mode === "replay";
+  assign("report-title", title + (replay ? " · 历史回放" : ""));
   assign("report-subtitle", (comparison || source.type === "sample" ? "自建样板" : "导入工程") + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (steps.length ? " · " + strategies[planSource] : ""));
   assign("baseline-value", db(original.db));
@@ -317,8 +376,8 @@ function renderReport() {
     node("comparison-json").href = artifact(id, "comparison.json");
     node("comparison-rows").replaceChildren(...comparison.outcomes.map(result => {
       const row = document.createElement("tr");
-      for (const [index, text] of [strategies[result.strategy], result.initialParts + " → " + result.finalParts,
-        String(result.simulations), db(result.maxDeviationDb, 3), result.reproduced ? "一致" : "不一致"].entries()) {
+      for (const [index, text] of [replay && result.strategy === "adaptive" ? "AI 历史回放" : strategies[result.strategy], result.initialParts + " → " + result.finalParts,
+        String(result.simulations), db(result.maxDeviationDb, 3), !original.failed ? "基线已达标" : result.reproduced ? "一致" : "不一致", String(result.gap ?? "—")].entries()) {
         const cell = document.createElement(index === 0 ? "th" : "td");
         if (index === 0) cell.scope = "row";
         cell.textContent = text;
@@ -343,6 +402,8 @@ function renderReport() {
 function switchSource() {
   const imported = form.elements.source.value === "import";
   node("sample-control").hidden = node("model-control").hidden = imported;
+  replayButton.hidden = node("replay-hint").hidden = imported ||
+    !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
   form.elements.project.required = imported;
   localButton.classList.toggle("primary", imported);
@@ -358,13 +419,14 @@ form.addEventListener("submit", async event => {
   if (localButton.disabled) return;
   const fields = Object.fromEntries(new FormData(form));
   const useModel = event.submitter === modelButton;
-  if (useModel && fields.order.trim()) {
+  const replay = event.submitter === replayButton;
+  if ((useModel || replay) && fields.order.trim()) {
     status("请清空手工试删顺序，或选择运行本机复验。", true);
     return;
   }
-  localButton.disabled = modelButton.disabled = node("parameters").disabled = true;
+  localButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = true;
   form.setAttribute("aria-busy", "true");
-  status(useModel ? "正在复算基线并请求模型提出试删计划…" : "正在重建工程并复算波形…");
+  status(replay ? "正在逐轮核对历史模型输入并重新仿真…" : useModel ? "正在复算基线并请求模型提出试删计划…" : "正在重建工程并复算波形…");
   notice(active ? "新一轮复验正在运行。当前显示的是上一次结果。" : "");
   if (!active) assign("chart-placeholder", "正在生成实测曲线");
   try {
@@ -377,7 +439,7 @@ form.addEventListener("submit", async event => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         caseId: fields.caseId, project: fields.source === "import" ? fields.project : undefined,
-        strategy: useModel ? "model" : undefined,
+        strategy: useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
         input: fields.input, output: fields.output, order: fields.order,
         hz: Number(fields.hz), minDb: Number(fields.minDb), toleranceDb: Number(fields.toleranceDb),
         ...extra,
@@ -388,13 +450,13 @@ form.addEventListener("submit", async event => {
     active = data;
     renderReport();
     notice("");
-    status(useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
+    status(replay ? "历史回放完成，本次没有请求模型。" : useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
   } catch (error) {
     status(error.message, true);
     notice(active ? "本轮复验失败：" + error.message + "。当前显示的是上一次结果。" : "");
     if (!active) assign("chart-placeholder", "复验失败：" + error.message);
   } finally {
-    localButton.disabled = modelButton.disabled = node("parameters").disabled = false;
+    localButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = false;
     form.setAttribute("aria-busy", "false");
   }
 });

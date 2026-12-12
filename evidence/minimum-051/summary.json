@@ -1,0 +1,132 @@
+[
+  {
+    "caseId": "ladder-sense",
+    "mode": "replay",
+    "total": 32,
+    "feasible": 8,
+    "minimumParts": 6,
+    "best": [
+      [
+        "R16",
+        "R5",
+        "R71"
+      ]
+    ],
+    "strategies": [
+      {
+        "strategy": "topology",
+        "finalParts": 7,
+        "gap": 1,
+        "simulations": 4
+      },
+      {
+        "strategy": "heuristic",
+        "finalParts": 7,
+        "gap": 1,
+        "simulations": 4
+      },
+      {
+        "strategy": "adaptive",
+        "finalParts": 6,
+        "gap": 0,
+        "simulations": 4
+      }
+    ]
+  },
+  {
+    "caseId": "ladder-loads",
+    "mode": "replay",
+    "total": 32,
+    "feasible": 8,
+    "minimumParts": 6,
+    "best": [
+      [
+        "R38",
+        "R41",
+        "R65"
+      ]
+    ],
+    "strategies": [
+      {
+        "strategy": "topology",
+        "finalParts": 8,
+        "gap": 2,
+        "simulations": 4
+      },
+      {
+        "strategy": "heuristic",
+        "finalParts": 6,
+        "gap": 0,
+        "simulations": 4
+      },
+      {
+        "strategy": "adaptive",
+        "finalParts": 6,
+        "gap": 0,
+        "simulations": 4
+      }
+    ]
+  },
+  {
+    "caseId": "ladder-criteria",
+    "mode": "replay",
+    "total": 32,
+    "feasible": 2,
+    "minimumParts": 8,
+    "best": [
+      [
+        "R38"
+      ]
+    ],
+    "strategies": [
+      {
+        "strategy": "topology",
+        "finalParts": 8,
+        "gap": 0,
+        "simulations": 4
+      },
+      {
+        "strategy": "heuristic",
+        "finalParts": 8,
+        "gap": 0,
+        "simulations": 4
+      },
+      {
+        "strategy": "adaptive",
+        "finalParts": 8,
+        "gap": 0,
+        "simulations": 2
+      }
+    ]
+  },
+  {
+    "caseId": "ladder-three",
+    "mode": "rules",
+    "total": 256,
+    "feasible": 32,
+    "minimumParts": 9,
+    "best": [
+      [
+        "R22",
+        "R32",
+        "R42",
+        "R91",
+        "R92"
+      ]
+    ],
+    "strategies": [
+      {
+        "strategy": "topology",
+        "finalParts": 12,
+        "gap": 3,
+        "simulations": 4
+      },
+      {
+        "strategy": "heuristic",
+        "finalParts": 11,
+        "gap": 2,
+        "simulations": 4
+      }
+    ]
+  }
+]
