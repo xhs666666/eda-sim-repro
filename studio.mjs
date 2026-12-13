@@ -1,3 +1,4 @@
+import { live as dualProviders } from './decision-080/decision.mjs';
 import { run as runDecision, decisionFiles } from "./decision-080/cli.mjs";
 import { analyze } from "./active.mjs";
 import { exportMinimum } from "./export-minimum.mjs";
@@ -141,6 +142,11 @@ export async function handle(req, res) {
   if (req.headers.host !== allowedHost) return json(res, 403, { error: "请使用本机工作台地址" });
   const route = new URL(req.url, `http://${allowedHost}`).pathname;
   try {
+    if (req.method === "GET" && route === "/api/dual-status") {
+      // Validate configuration locally. Do not call an endpoint or return provider details.
+      try { dualProviders(); } catch { return json(res,200,{configured:false}); }
+      return json(res,200,{configured:true});
+    }
     const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
     if (req.method === "POST" && (route === "/api/run" || createMinimum)) {
       if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||

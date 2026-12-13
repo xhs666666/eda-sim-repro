@@ -25,13 +25,15 @@ export function offline() {
 
 // Two independently configured Chat Completions endpoints. Only the fixed exercise is sent.
 export function live(env=process.env, send=fetch) {
+  const secrets=[env.REPRO_A_KEY,env.REPRO_B_KEY].filter(Boolean);
+  const sensitive=value=>secrets.some(key=>value.includes(key));
   const models=['A','B'].map(slot=>{
     const endpoint=env['REPRO_'+slot+'_URL'];
     if(!URL.canParse(endpoint)) throw Error('请在启动工作台前配置 REPRO_'+slot+'_URL、MODEL 和 KEY');
     const url=new URL(endpoint);
     const name=env['REPRO_'+slot+'_MODEL']?.trim(), key=env['REPRO_'+slot+'_KEY'];
-    if(url.protocol!=='https:' || url.password || url.username || url.search || url.hash || !key ||
-       !name || name.length>150 || name.includes(key)) throw Error('模型配置无效 '+slot);
+    if(url.protocol!=='https:' || url.password || url.username || url.search || url.hash || !key?.trim() ||
+       !name || name.length>150 || sensitive(name)) throw Error('模型配置无效 '+slot);
     return {name,propose:async (state,retry)=>{
       const prompt='你是电路精简审查员。只从 available 选择一个尚未试删的接地电阻。保留所有原始超限状态，考虑已删元件的累计影响及整段扫频偏差。仅输出 JSON，字段为 ref 和简短中文 reason。若建议停止，ref 为 null。'+
         (retry?'上次回答格式或位号无效，请重新选择。':'');
@@ -41,8 +43,10 @@ export function live(env=process.env, send=fetch) {
           {role:'user',content:recordJSON(state)}],response_format:{type:'json_object'}})});
       if(!response.ok) throw Error('HTTP '+response.status);
       const value=(await response.json()).choices?.[0]?.message?.content;
-      if(typeof value!=='string'||value.length>2000||value.includes(key)) throw Error('Invalid reply');
-      return JSON.parse(value);
+      if(typeof value!=='string'||value.length>2000||sensitive(value)) throw Error('Invalid reply');
+      const reply=JSON.parse(value);
+      if(typeof reply?.reason==='string' && sensitive(reply.reason)) throw Error('Invalid reply');
+      return reply;
     }};
   });
   if(models[0].name.toLowerCase()===models[1].name.toLowerCase()) throw Error('请配置两个不同的模型');
@@ -95,4 +99,33 @@ export async function decide(providers) {
   if(!assessment.accepted) throw Error('Invalid reduction');
   return {stop,history,removed:assessment.removed,assessment,retained:parts(removed).length,
     degraded:history.some(row=>row.proposals.some(p=>p.error))};
+}
+
+// A shared trial is credited to both proposers, but only simulated once.
+// Stops and failures never count as agreements or as successful suggestions.
+export function compareReviewers(history) {
+  const reviewers=history[0].proposals.map(({name})=>({
+    name,proposed:0,passed:0,adopted:0,stopped:0,errors:0,retries:0
+  }));
+  const totals={agree:0,differ:0,unpaired:0,reviewers};
+  for(const {proposals,trials,chosen} of history) {
+    const [a,b]=proposals;
+    if(!a.ref || !b.ref) totals.unpaired++;
+    else if(a.ref===b.ref) totals.agree++;
+    else totals.differ++;
+    proposals.forEach((p,i)=>{
+      const score=reviewers[i];
+      score.retries+=p.attempts-1;
+      if(p.error) score.errors++;
+      else if(p.ref===null) score.stopped++;
+      else {
+        const trial=trials.find(t=>t.ref===p.ref);
+        if(!trial) throw Error('缺少对应的试删结果');
+        score.proposed++;
+        if(trial.accepted) score.passed++;
+        if(p.ref===chosen) score.adopted++;
+      }
+    });
+  }
+  return totals;
 }

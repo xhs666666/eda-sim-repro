@@ -119,3 +119,29 @@ test('round-off does not change recorded inputs, but meaningful changes do',()=>
   assert.notEqual(hash({delta:a}),hash({delta:a+1e-7}));
   assert.throws(()=>recordNumber(NaN));
 });
+
+test('shared-state comparison separates repeated, unselected, stopped and failed suggestions',async()=>{
+  const {compareReviewers}=await import('./decision.mjs');
+  const local=compareReviewers((await decide(offline())).history);
+  assert.deepEqual([local.agree,local.differ,local.unpaired],[4,4,0]);
+  assert.deepEqual(local.reviewers.map(r=>[r.proposed,r.passed,r.adopted]),[[8,4,0],[8,4,4]]);
+  const mixed=await decide([
+    {name:'x',propose:async(s,retry)=>s.turn===1?choice(retry?'R11':'invalid'):choice(null)},
+    {name:'y',propose:async s=>{if(s.turn===1)return choice('R11'); throw Error()}}
+  ]);
+  const result=compareReviewers(mixed.history);
+  assert.deepEqual([result.agree,result.differ,result.unpaired],[1,0,1]);
+  assert.deepEqual(result.reviewers.map(r=>[r.adopted,r.stopped,r.errors,r.retries]),[[1,1,0,1],[1,0,1,0]]);
+  assert.equal(mixed.history[0].trials.length,1);
+});
+
+test('escaped credentials from either endpoint never become proposal reasons',async()=>{
+  const env={REPRO_A_URL:'https://a.invalid',REPRO_A_MODEL:'alpha',REPRO_A_KEY:'key-1',
+    REPRO_B_URL:'https://b.invalid',REPRO_B_MODEL:'beta',REPRO_B_KEY:'key-2'};
+  const reviewers=live(env,async()=>({ok:true,json:async()=>({
+    choices:[{message:{content:'{"ref":null,"reason":"key-\\u0032"}'}}]
+  })}));
+  const r=await decide(reviewers);
+  assert.equal(r.stop,'incomplete');
+  assert.ok(!JSON.stringify(r).includes('key-2'));
+});

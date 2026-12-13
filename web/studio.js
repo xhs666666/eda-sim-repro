@@ -9,8 +9,8 @@ const slider = node("cursor-position");
 const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
 const strategies = { model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
 const palette = {
-  original: "#a7c2ff", trial: "#70e4c9", delta: "#f8c47b", text: "#bacbd8",
-  grid: "#304357", cursor: "#8ea9bb", overflow: "#432c24",
+  original: "#315769", trial: "#cf5b34", delta: "#16776e", limit: "#be5833", text: "#716e65",
+  grid: "#e9e6df", cursor: "#91897d", overflow: "#ffede2",
 };
 const frequencies = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
 const waveforms = new Map();
@@ -27,7 +27,8 @@ function status(message, error = false) {
   node("form-message").classList.toggle("error", error);
 }
 
-function notice(message) {
+function notice(message,audit=false) {
+  node("result-notice").classList.toggle("audit",audit);
   assign("result-notice", message);
   node("result-notice").hidden = !message;
 }
@@ -128,19 +129,47 @@ function drawChart() {
   ctx.fillText(phase ? "°" : "dB", 0, 0);
   ctx.restore();
 
-  line([[box.left, y(limit)], [box.right, y(limit)]], palette.delta, [2, 4], 1.2);
+  line([[box.left, y(limit)], [box.right, y(limit)]], palette.limit, [4, 4], 1.4);
   line([[x(frequency), box.top], [x(frequency), box.bottom]], palette.grid, [4, 4]);
   const series = deltaMode ? [[difference, palette.delta, []]] : [[original, palette.original, []], [trial, palette.trial, [5, 4]]];
   const cursorX = x(original[index][0]);
   line([[cursorX, box.top], [cursorX, box.bottom]], palette.cursor, [3, 4]);
   for (const [rows, color, dash] of series) {
     if (!rows.length) continue;
+    if(deltaMode) {
+      const fill=ctx.createLinearGradient(0,box.top,0,box.bottom);
+      fill.addColorStop(0,"rgba(22,119,110,0.23)");
+      fill.addColorStop(1,"rgba(22,119,110,0.025)");
+      ctx.beginPath();
+      ctx.moveTo(box.left,box.bottom);
+      for(const [f,v] of rows) ctx.lineTo(x(f),y(v));
+      ctx.lineTo(box.right,box.bottom);
+      ctx.closePath();
+      ctx.fillStyle=fill;
+      ctx.fill();
+    }
     line(rows.map(([f, value]) => [x(f), y(value)]), color, dash, 2.2);
     const [f, value] = rows[index];
     ctx.beginPath();
-    ctx.arc(x(f), y(value), 3.6, 0, 2 * Math.PI);
+    ctx.arc(x(f), y(value), 4.4, 0, 2 * Math.PI);
     ctx.fillStyle = color;
     ctx.fill();
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=1.6;
+    ctx.stroke();
+    if(deltaMode) {
+      const valueText=phase?degrees(value):db(value,4);
+      const span=ctx.measureText(valueText).width+14;
+      const left=Math.max(box.left,Math.min(cursorX-span/2,box.right-span));
+      const top=y(value)-33<box.top?y(value)+11:y(value)-33;
+      ctx.fillStyle=palette.delta;
+      ctx.beginPath();
+      ctx.roundRect(left,top,span,22,5);
+      ctx.fill();
+      ctx.fillStyle="white";
+      ctx.textAlign="center";
+      ctx.fillText(valueText,left+span/2,top+11);
+    }
   }
 }
 
@@ -177,16 +206,156 @@ function goToFrequency(frequency) {
 
 const degrees = value => value.toFixed(4) + "°";
 const phaseDistance = (a,b) => Math.abs(((a-b+180)%360+360)%360-180);
+// Draw the fixed ladder from the same pins and component values as the evidence.
+// Network labels are inserted as text, including for reports from a live run.
+function drawNetwork(step) {
+  const svg=node("network");
+  const {levels,backbone,capacitors,resistors}=active.ladder;
+  const removed=step?.removed ?? [];
+  const width=190, at=i=>78+width*i;
+  svg.replaceChildren();
+  function draw(tag,attrs,text) {
+    const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [key,val] of Object.entries(attrs)) el.setAttribute(key,val);
+    if(text!==undefined) el.textContent=text;
+    svg.append(el);
+  }
+  const path=(d,style="")=>draw("path",{d,class:style});
+  const label=(x,y,text,style="")=>draw("text",{x,y,class:style},text);
+  const resistance=n=>n>=1e6?n/1e6+" MΩ":n/1000+" kΩ";
+  for(const [i,net] of levels.entries()) {
+    const x=at(i);
+    const branches=[...capacitors,...resistors].filter(p=>p.pins[0]===net);
+    const start=x-28*(branches.length-1);
+    label(x,24,net,"net");
+    if(i===0) path("M16 63H"+start);
+    if(i===levels.length-1) path("M"+(x+56)+" 63H722");
+    path("M"+start+" 63h"+56*(branches.length-1));
+    if(i>0) {
+      const cx=x-width/2;
+      const prevEnd=at(i-1)+(i===1?28:56);
+      path("M"+prevEnd+" 63H"+(cx-23)+"v-7h46v14h-46v-7m46 0H"+start);
+      label(cx,27,backbone[i-1].ref);
+      label(cx,44,resistance(+backbone[i-1].value),"value");
+    }
+    branches.forEach((part,j)=>{
+      const px=start+j*56, off=removed.includes(part.ref);
+      const style=off?"open":"";
+      draw("circle",{cx:px,cy:63,r:3});
+      path("M"+px+" 63v24"+(off?"m0 16":"v16"),style);
+      if(off) path("M"+(px-5)+" 90l10 10m0-10l-10 10","cross");
+      if(part.ref.startsWith("C")) path("M"+px+" 103v15m-12 0h24m-24 8h24m-12 0v42");
+      else path("M"+px+" 103v2h-7v34h14v-34h-7m0 34v29",style);
+      path("M"+(px-10)+" 168h20m-17 5h14m-11 5h8",style);
+      label(px,204,part.ref,style);
+      label(px,222,part.ref.startsWith("C")?part.value:resistance(+part.value),"value "+style);
+    });
+  }
+  const note=removed.length?"断开 "+removed.join("、")+"。红叉表示当前记录中累计试删的支路。":"原始工程，八条接地电阻支路均连接。";
+  svg.setAttribute("aria-label","三级 RC 低通。"+note);
+  assign("network-note",note);
+}
+
+function reviewerName(name) {
+  if(active.mode==="live") return name;
+  return name==="rule/value"?"按阻值":name==="rule/loading"?"按负载":name;
+}
+
+function showScores(report) {
+  node("scores").hidden=!report.scores;
+  if(!report.scores) return;
+  const {reviewers,agree,differ,unpaired}=report.scores;
+  assign("score-title",report.mode==="live"?"双模型提议对照":"双规则提议对照");
+  assign("score-note",report.history.length+" 轮中，"+agree+" 轮提议相同，"+differ+" 轮提议不同"+
+    (unpaired?"，"+unpaired+" 轮至少一方停止或失败":"")+"。共复算 "+report.attempts+" 次。");
+  node("score-rows").replaceChildren(...reviewers.map(score=>{
+    const row=document.createElement("tr");
+    for(const key of ["name","proposed","passed","adopted","stopped","errors","retries"]) {
+      const col=document.createElement(key==="name"?"th":"td");
+      col.textContent=key==="name"?reviewerName(score.name):String(score[key]);
+      row.append(col);
+    }
+    return row;
+  }));
+}
+
+let dualConfigured=false;
+async function checkProviders() {
+  try {
+    const response=await fetch("/api/dual-status");
+    dualConfigured=response.ok && (await response.json()).configured===true;
+    assign("dual-status",dualConfigured?"双模型已配置 · 查看发送范围":"双模型未就绪 · 查看配置");
+  } catch {
+    assign("dual-status","无法检查模型配置");
+  }
+  dualButton.disabled=localButton.disabled || !dualConfigured;
+}
+
+function showSettings(show) {
+  node("rail").hidden=!show;
+  node("shell").classList.toggle("wide",!show);
+  node("toggle-settings").setAttribute("aria-expanded",String(show));
+}
+node("toggle-settings").addEventListener("click",()=>showSettings(node("rail").hidden));
+const compact=typeof matchMedia==="function" && matchMedia("(max-width: 860px)");
+if(compact) {
+  showSettings(!compact.matches);
+  compact.addEventListener("change",event=>showSettings(!event.matches));
+}
+
+function syncTrace(mode) {
+  if(active.format!=="decision-080") return;
+  const secondary=picture.frequency===active.original.checks[0].hz;
+  const labels={gain:secondary?"100 Hz 增益":"1 kHz 增益",phase:"最大相差",delta:"最大增益差",circuit:"断开支路"};
+  assign("trace-note",labels[mode]);
+  const steps=[null,...active.steps];
+  document.querySelectorAll(".dual-list .trace-gain").forEach((cell,i)=>{
+    const step=steps[i];
+    cell.textContent=mode==="phase"?degrees(step?.phase.delta??0)
+      :mode==="delta"?db(step?.sweep.maxDeviationDb??0,4)
+      :mode==="circuit"?(step?.removed.length??0)+" 条":db(secondary?(step?.checks??active.original.checks)[0].db:(step?.db??active.original.db),4);
+  });
+}
+
+function revealSelection() {
+  const list=node("steps");
+  const row=list.querySelector?.('[aria-pressed="true"]');
+  if(!row) return;
+  const box=list.getBoundingClientRect(), selected=row.getBoundingClientRect();
+  if(selected.top<box.top || selected.bottom>box.bottom)
+    list.scrollTop+=selected.top-box.top-(box.height-selected.height)/2;
+}
+
+function retainedStep() {
+  if(active.format==="active-070") return active.steps[active.selected.mask-1];
+  return active.steps.findLast(step=>step.decision==="accepted");
+}
+
 function chartMode(mode) {
   if (!picture) return;
   if ((mode==="phase" && !picture.phase) || (mode==="delta" && !picture.sweep)) mode="gain";
   viewMode = mode;
+  syncTrace(mode);
   const {step,phase,sweep,cutoff,frequency} = picture;
   const showPhase = mode==="phase", showDelta = mode!=="gain";
-  for (const name of ["gain","delta","phase"]) {
+  const state=step===retainedStep()?"保留版":!step?"原始工程":
+    ({alternative:"备选",rejected:"已拒绝",accepted:"中间方案",protected:"受保护"})[step.decision];
+  const prefix=state+" · "+(step?step.ref+" · ":"");
+  for (const name of ["gain","delta","phase","circuit"]) {
     node("show-"+name).setAttribute("aria-pressed",String(mode===name));
   }
   node("show-phase").hidden = !phase;
+  const diagram=mode==="circuit" && active.format==="decision-080";
+  node("show-circuit").hidden=active.format!=="decision-080";
+  node("schematic").hidden=!diagram;
+  node("chart-frame").hidden=node("legend").hidden=node("chart-controls").hidden=canvas.hidden=diagram;
+  assign("chart-heading",diagram?"支路连接":"交流扫频");
+  if(diagram) {
+    assign("graph-note",prefix+(step?step.removed.length+" 条支路断开":"基线 · 原始连接"));
+    drawNetwork(step);
+    revealSelection();
+    return;
+  }
   node("baseline-legend").hidden = showDelta;
   node("trial-legend").hidden = showDelta || !picture.trial.length;
   node("delta-legend").hidden = !showDelta;
@@ -197,10 +366,11 @@ function chartMode(mode) {
     ? sweep.samples + " 点最大相差 " + degrees(phase.delta) + " @ " + hz(phase.hz) + (phase.delta>phase.limit?" · 超过容差":" · 容差内")
     : sweep ? sweep.samples + " 点最大偏差 " + db(sweep.maxDeviationDb, 3) + " @ " + hz(sweep.atHz) + "（容差 " + db(sweep.toleranceDb) + "）"
     : step?.reason ?? "基线实测曲线";
-  assign("graph-note",(step ? step.ref + " · " : "") + detail);
+  assign("graph-note",prefix+detail);
   if (showPhase) goToFrequency(phase.hz);
   else if (showDelta) goToFrequency(sweep.atHz);
   else goToFrequency(frequency);
+  revealSelection();
 }
 
 function jumpToCheck(secondary=false) {
@@ -261,8 +431,12 @@ async function selectStep(step, requestedMode=viewMode) {
         Math.abs(Math.max(...phaseDiff.map(p=>p[1]))-phase.delta)>1e-7) throw Error("相位曲线与判定记录不符。");
     }
     renderChecks(step);
+    node("step-reason").hidden=!step || report.format!=="decision-080";
+    assign("step-reason",step?step.ref+" · "+step.reason:"");
+    const check=report.format==="decision-080" && requestedMode==="gain" && picture?.frequency===report.original.checks[0].hz
+      ?report.original.checks[0]:report.measurement;
     picture = { original, trial, difference, phaseDiff, phase, step,
-      cutoff:report.measurement.minDb, frequency:report.measurement.hz, sweep };
+      cutoff:check.minDb, frequency:check.hz, sweep };
     document.querySelectorAll(".trace-row, .turn-options button").forEach(row =>
       row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
     node("jump-secondary").hidden = report.format!=="decision-080";
@@ -283,6 +457,7 @@ async function selectStep(step, requestedMode=viewMode) {
       assign("chart-placeholder", "波形读取失败。请从试删记录重新选择，或下载完整证据查看原始文件。");
     }
     status(error.message, true);
+    assign("graph-note",error.message+(picture?" 当前仍显示上次成功读取的波形。":""));
   }
 }
 
@@ -310,13 +485,13 @@ function traceRow(step, original) {
   gain.className = "trace-gain";
   gain.textContent = db(step ? step.db : original.db);
   row.append(heading, gain);
-  if (step) {
+  if (step && active.format!=="decision-080") {
     const reason = document.createElement("span");
     reason.className = "trace-reason";
     reason.textContent = step.reason;
     row.append(reason);
   }
-  row.addEventListener("click", () => selectStep(step));
+  row.addEventListener("click", () => compact.matches ? inspectTurn(step,viewMode) : selectStep(step));
   return row;
 }
 
@@ -393,11 +568,16 @@ function decisionReport(data) {
     sweep:{samples:201,toleranceDb:thresholds.gainToleranceDb,maxDeviationDb:t.gain.delta,
       atHz:t.gain.hz,passed:t.gain.delta<=thresholds.gainToleranceDb}
   })));
-  return {...data,title:"三级 RC · "+(data.mode==="live"?"双模型提议":"双规则离线试删"),
+  return {...data,title:"三级 RC 低通",
     source:{type:"sample"},measurement:{hz:test.hz,minDb:test.minDb,sweep:{scale:"dec"}},
     baseline:{...data.baseline,parts:[...data.ladder.backbone,...data.ladder.capacitors,...data.ladder.resistors]},
     original:{db:test.before,failed:test.before<test.minDb,checks:checks(assessment,"before")},
     current:{db:test.after},accepted:removed,finalPartCount:retained,steps};
+}
+
+async function inspectTurn(step,mode) {
+  await selectStep(step,mode);
+  node("plot-panel").scrollIntoView?.({block:"nearest"});
 }
 
 // Match a previously feasible branch to its later rejection. Live runs can follow a different order.
@@ -432,10 +612,10 @@ function compareTurns(report) {
       note.textContent=metrics.join("　");
       if (step===next) note.className="changed";
       button.append(title,note);
-      button.addEventListener("click",()=>selectStep(step,next.phase.delta>next.phase.limit?"phase":!next.sweep.passed?"delta":"gain"));
+      button.addEventListener("click",()=>inspectTurn(step,next.phase.delta>next.phase.limit?"phase":!next.sweep.passed?"delta":"gain"));
       return button;
     }));
-    node("return-selected").onclick=()=>selectStep(selected,"gain");
+    node("return-selected").onclick=()=>inspectTurn(selected,"gain");
     panel.hidden=false;
     return;
   }
@@ -449,7 +629,7 @@ function showProposals(report) {
     line.textContent = row.chosen ? "采纳 "+row.chosen : "本轮未删减";
     for (const p of row.proposals) {
       const reason = document.createElement("p");
-      const name = ({"rule/value":"按阻值","rule/loading":"按负载"})[p.name] ?? p.name;
+      const name = reviewerName(p.name);
       reason.textContent = name+" · "+(p.error ? (p.error==="request_failed"?"请求失败":"无效提议")
         : (p.ref ?? "停止")+" · "+p.reason)+(p.attempts>1?"（已重试）":"");
       line.append(reason);
@@ -478,14 +658,15 @@ function renderReport() {
   assign("report-title", title + (replay ? " · 历史回放" : ""));
   const dual = active.format === "decision-080";
   const isFilter = active.format === "active-070";
+  assign("trace-note","选择记录查看波形");
   assign("trace-heading", isFilter ? "独立删减组合" : "试删记录");
-  const origin = isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
+  const origin = dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : dual ? " · " + steps.length + " 次试删" : steps.length ? " · " + strategies[planSource] : ""));
-  assign("baseline-value", db(original.db));
-  assign("selected-value", db(current.db));
+  assign("baseline-value", db(original.db,dual?4:2));
+  assign("selected-value", db(current.db,dual?4:2));
   assign("part-count", baseline.parts.length + " → " + finalPartCount);
   const decision = node("decision");
   decision.className = "decision" + (!original.failed ? " neutral" : accepted.length ? "" : " warning");
@@ -552,16 +733,23 @@ function renderReport() {
   }
 
   const list = node("steps");
+  showScores(active);
   compareTurns(active);
   list.className = dual ? "trace-group dual-list" : "trace-group";
   list.replaceChildren(...[null, ...steps].map(step => traceRow(step, original)));
   picture = undefined;
   waveforms.clear();
-  viewMode = "gain";
+  viewMode = dual ? "phase" : "gain";
+  node("schematic").hidden=true;
+  node("chart-frame").hidden=false;
+  node("step-reason").hidden=true;
+  assign("graph-note","正在读取波形");
+  assign("chart-heading","交流扫频");
+  list.scrollTop=0;
   canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
-  selectStep(dual ? steps.findLast(step=>step.decision==="accepted") ?? steps.at(-1) : isFilter ? steps.find(step=>step.decision==="accepted") : steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
+  selectStep(retainedStep());
 }
 
 function switchSource() {
@@ -570,10 +758,11 @@ function switchSource() {
   const dual = !imported && form.elements.caseId.value === "decision-080";
   node("decision-settings").hidden = node("dual-control").hidden = !dual;
   node("sample-control").hidden = imported;
+  form.elements.project.disabled = !imported;
   node("model-control").hidden = imported || filter || dual;
   node("active-settings").hidden = !filter;
   node("passive-settings").hidden = node("passive-settings").disabled = filter || dual;
-  localButton.textContent = dual ? "运行双规则离线复验" : filter ? "复算理想电路并回放运放波形" : "运行本机复验";
+  localButton.textContent = dual ? "运行双规则复验" : filter ? "复算并回放运放波形" : "运行本机复验";
   replayButton.hidden = node("replay-hint").hidden = imported ||
     !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
@@ -582,7 +771,13 @@ function switchSource() {
   localButton.classList.toggle("secondary", !imported && !filter && !dual);
 }
 
-form.addEventListener("change", switchSource);
+form.addEventListener("change", () => {
+  switchSource();
+  if(active) {
+    status("设置已更改，请运行复验。");
+    notice("设置已更改。当前结果和下载仍对应上一次复验。");
+  }
+});
 form.elements.caseId.addEventListener("change", event => {
   form.elements.minDb.value = event.currentTarget.selectedOptions[0].dataset.minDb ?? "-18";
 });
@@ -593,6 +788,7 @@ form.addEventListener("submit", async event => {
   const filter = fields.source === "sample" && fields.caseId === "active-070";
   const dual = fields.source === "sample" && fields.caseId === "decision-080";
   const useDual = dual && event.submitter === dualButton;
+  if (useDual && !dualConfigured) return;
   if (useDual && !confirm("将向两个已配置的模型发送固定三级 RC 样板和仿真反馈，最多 32 次请求，可能产生费用。确认继续？")) return;
   const useModel = event.submitter === modelButton;
   const replay = event.submitter === replayButton;
@@ -625,11 +821,15 @@ form.addEventListener("submit", async event => {
     if (!response.ok) throw new Error(data.error || "运行失败");
     active = dual ? decisionReport(data) : filter ? activeReport(data) : data;
     renderReport();
+    if(compact.matches && !node("rail").hidden) {
+      showSettings(false);
+      node("results").scrollIntoView({block:"start"});
+    }
     if (dual) {
       const {oracle,gap,assessment} = data;
       notice("八条支路共 "+oracle.total+" 种组合，"+oracle.feasible+" 种符合条件。最少保留 "+oracle.minimum+
         " 件，共 "+oracle.best.length+" 种最小方案。本次"+(gap?"多保留 "+gap+" 件":"达到最小规模")+
-        "，最大增益差 "+db(assessment.gain.delta,4)+"，最大相差 "+assessment.phase.delta.toFixed(4)+"°。");
+        "，最大增益差 "+db(assessment.gain.delta,4)+"，最大相差 "+assessment.phase.delta.toFixed(4)+"°。",true);
       status(data.degraded?"部分模型提议缺失，请查看各轮记录。":useDual?"双模型试删完成。":"双规则复验完成，未调用模型。",data.degraded);
       return;
     }
@@ -642,12 +842,14 @@ form.addEventListener("submit", async event => {
     notice(active ? "本轮复验失败：" + error.message + "。当前显示的是上一次结果。" : "");
     if (!active) assign("chart-placeholder", "复验失败：" + error.message);
   } finally {
-    localButton.disabled = dualButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = false;
+    localButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = false;
+    dualButton.disabled=!dualConfigured;
     form.setAttribute("aria-busy", "false");
   }
 });
 
 new ResizeObserver(redraw).observe(canvas);
+new ResizeObserver(revealSelection).observe(node("steps"));
 for (const type of ["pointermove", "pointerdown"]) canvas.addEventListener(type, event => {
   if (!picture || !plot || (type === "pointermove" && event.pointerType !== "mouse")) return;
   const ratio = Math.max(0, Math.min(1, (event.offsetX - plot.left) / (plot.right - plot.left)));
@@ -657,12 +859,19 @@ slider.addEventListener("input", () => setCursor(Number(slider.value)));
 node("jump-test").addEventListener("click", () => jumpToCheck());
 node("jump-secondary").addEventListener("click", () => jumpToCheck(true));
 node("jump-peak").addEventListener("click", () => goToFrequency(viewMode==="phase"?picture.phase.hz:picture.sweep.atHz));
-for (const mode of ["gain","delta","phase"]) {
+for (const mode of ["gain","delta","phase","circuit"]) {
   node("show-"+mode).addEventListener("click",()=>chartMode(mode));
 }
-if (typeof location!=="undefined" && new URLSearchParams(location.search).get("case")==="decision-080") {
+if (typeof location!=="undefined") {
+  const requested=new URLSearchParams(location.search).get("case");
+  const sample=Array.from(form.elements.caseId.options).find(item=>item.value===requested);
   form.elements.source.value="sample";
-  form.elements.caseId.value="decision-080";
+  if(sample) {
+    form.elements.caseId.value=sample.value;
+    form.elements.minDb.value=sample.dataset.minDb??"-18";
+  }
 }
+dualButton.disabled=true;
+checkProviders();
 switchSource();
 form.requestSubmit(localButton);

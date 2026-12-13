@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101d2e">
+  <meta name="theme-color" content="#faf9f5">
   <title>仿真复现工作台</title>
   <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/studio.js"></script>
@@ -12,23 +12,25 @@
   <a class="skip" href="#results">跳到复验结果</a>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 17h6l3-8 5 14 3-6h7"/></svg></span>
-      <div><strong>仿真复现工作台</strong><small>嘉立创 EDA 交流仿真</small></div>
+      <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
+      <strong>仿真复现工作台</strong><small>v0.8.2</small>
     </div>
     <div class="header-side">
-      <span class="runtime"><i></i>本机运行 <span class="runtime-engine">/ ngspice</span></span>
-      <a class="mobile-settings" href="#configuration">复验设置</a>
+      <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
+      <button id="toggle-settings" type="button" aria-controls="configuration" aria-expanded="true">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14"/></svg>设置
+      </button>
     </div>
   </header>
 
-  <div class="shell">
-    <aside class="control" aria-label="复验设置">
+  <div class="shell" id="shell">
+    <aside class="control" id="rail" aria-label="复验设置">
       <form id="configuration" tabindex="-1">
         <h2>复验设置</h2>
         <fieldset id="parameters">
           <legend class="sr-only">工程和验收参数</legend>
           <fieldset class="source-picker">
-            <legend>工程来源</legend>
+            <legend class="sr-only">工程来源</legend>
             <div class="segmented">
               <label><input type="radio" name="source" value="sample" checked><span>示例工程</span></label>
               <label><input type="radio" name="source" value="import"><span>本地工程</span></label>
@@ -36,9 +38,9 @@
           </fieldset>
           <label class="field" id="sample-control">验收案例
             <select name="caseId">
+              <option value="decision-080">三级 RC · 双路决策</option>
               <option value="mixed-branches">可删旁路与必要负载</option>
-              <option value="decision-080">三级 RC · 双路决策与最小规模</option>
-              <option value="active-070">有源低通 · OPA333 与理想跟随器</option>
+              <option value="active-070">有源低通 · OPA333</option>
               <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
               <option value="ladder-sense" data-min-db="-60">高阻采集 · 级间负载</option>
               <option value="ladder-loads" data-min-db="-25">两级滤波 · 多支路</option>
@@ -56,9 +58,15 @@
 
           <div class="control-divider"></div>
           <div id="decision-settings" hidden>
-            <h3>八条支路，逐轮试删</h3>
-            <p class="audit-help">各方从同一电路提议。保留 100 Hz 和 1 kHz 的原超限，201 点增益差不超过 0.1 dB，相位差不超过 0.2°。</p>
-            <p class="audit-help">决策后独立核对全部 256 种组合。本机模式使用两套规则，不请求模型。</p>
+            <h3>固定验收条件</h3>
+            <dl class="limits">
+              <div><dt>扫频范围</dt><dd>1 Hz – 10 kHz</dd></div>
+              <div><dt>100 Hz 下限</dt><dd>−4.88 dB</dd></div>
+              <div><dt>1 kHz 下限</dt><dd>−30 dB</dd></div>
+              <div><dt>增益容差</dt><dd>0.1 dB</dd></div>
+              <div><dt>相位容差</dt><dd>0.2°</dd></div>
+            </dl>
+            <p class="audit-help">保留两个频点的原始超差，逐点检查幅相，再核对全部 256 种组合。</p>
           </div>
           <div id="active-settings" hidden>
             <h3>二阶 Sallen-Key 低通</h3>
@@ -94,7 +102,11 @@
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
         <div id="dual-control" class="model-control" hidden>
           <button class="button secondary" id="run-dual" type="submit">调用两个模型并复算</button>
-          <small>需预先配置两个模型。只发送固定样板、验收条件和试删结果，可能产生费用。</small>
+          <details class="setup">
+            <summary id="dual-status">检查双模型配置</summary>
+            <p>启动前设置 REPRO_A_URL、REPRO_A_MODEL 和 REPRO_A_KEY，第二组将 A 换为 B。两组需使用不同模型和 HTTPS Chat Completions 地址。</p>
+            <p>只发送固定样板、验收条件和试删反馈。每次运行最多请求 32 次，可能产生费用。</p>
+          </details>
         </div>
         <div id="model-control" class="model-control">
           <button class="button primary" id="run-model" type="submit">
@@ -121,33 +133,33 @@
 
       <section id="summary" class="summary" aria-label="复验摘要" hidden>
         <div class="decision" id="decision">
-          <span>复验结论</span><strong id="verdict"></strong><small id="verdict-note"></small>
+          <strong id="verdict"></strong><small id="verdict-note"></small>
         </div>
         <dl>
+          <div><dt>阻容器件</dt><dd id="part-count"></dd></div>
           <div><dt>原始增益</dt><dd id="baseline-value"></dd></div>
           <div><dt>保留版增益</dt><dd id="selected-value"></dd></div>
-          <div><dt>阻容器件</dt><dd id="part-count"></dd></div>
         </dl>
       </section>
 
-      <section id="turn-compare" class="turn-compare" aria-labelledby="turn-title" hidden>
-        <div class="turn-heading">
-          <h2 id="turn-title"></h2>
-          <button id="return-selected" class="button secondary" type="button">回看保留版</button>
-        </div>
-        <p id="turn-explanation"></p>
-        <div id="turn-options" class="turn-options"></div>
-      </section>
       <div class="workspace">
-        <section class="graph-panel" aria-labelledby="chart-heading">
+        <section id="plot-panel" class="graph-panel" aria-labelledby="chart-heading">
           <header class="graph-heading">
-            <div><h2 id="chart-heading">交流扫频</h2><p id="graph-note">复验完成后显示实测曲线。</p></div>
+            <div><h2 id="chart-heading">交流扫频</h2></div>
             <div id="chart-modes" class="chart-modes" role="group" aria-label="图表视图" hidden>
               <button id="show-gain" type="button" aria-pressed="true">增益</button>
               <button id="show-delta" type="button" aria-pressed="false">增益差</button>
               <button id="show-phase" type="button" aria-pressed="false" hidden>相位差</button>
+              <button id="show-circuit" type="button" aria-pressed="false" hidden>电路图</button>
             </div>
           </header>
+          <p id="graph-note">复验完成后显示实测曲线。</p>
+          <div id="schematic" hidden>
+            <div class="drawing" tabindex="0" aria-label="三级 RC 电路图，可横向浏览">
+              <svg id="network" viewBox="0 0 740 260" role="img"></svg>
+            </div>
+            <p id="network-note"></p>
+          </div>
           <div id="legend" class="legend" hidden>
             <span id="baseline-legend"><i class="baseline"></i>原始工程</span>
             <span id="trial-legend"><i class="trial"></i>试删工程</span>
@@ -173,15 +185,9 @@
         </section>
 
         <section class="trace-panel" aria-labelledby="trace-heading">
-          <header class="trace-heading"><h2 id="trace-heading">试删记录</h2><p id="trace-note" hidden>选择记录以检查对应曲线。</p></header>
+          <header class="trace-heading"><h2 id="trace-heading">试删记录</h2><p id="trace-note" hidden>选择记录查看波形</p></header>
           <div id="steps" class="trace-empty" role="group" aria-label="选择波形对应的工程">等待复验结果</div>
-          <details id="model-trace" class="model-trace" hidden>
-            <summary id="model-name">查看模型提议</summary>
-            <p id="model-reason"></p>
-            <a id="model-input">模型输入</a>
-            <a id="model-output">原始回复</a>
-            <ol id="model-turns" hidden></ol>
-          </details>
+          <p id="step-reason" hidden></p>
           <div id="data-links" class="data-links" hidden>
             <a id="report-link">结果 JSON</a>
             <a id="baseline-csv" download>原始 CSV</a>
@@ -189,6 +195,31 @@
           </div>
         </section>
       </div>
+      <section id="turn-compare" class="turn-compare" aria-labelledby="turn-title" hidden>
+        <div class="turn-heading">
+          <h2 id="turn-title"></h2>
+          <button id="return-selected" class="button secondary" type="button">回看保留版</button>
+        </div>
+        <p id="turn-explanation"></p>
+        <div id="turn-options" class="turn-options"></div>
+      </section>
+      <section id="scores" class="comparison" hidden>
+        <header class="trace-heading"><h2 id="score-title"></h2><p id="score-note"></p></header>
+        <div class="comparison-scroll" tabindex="0" aria-label="提议统计">
+          <table>
+            <thead><tr><th>提议方</th><th>提议</th><th>通过验收</th><th>最终采纳</th><th>停止</th><th>失败</th><th>重试</th></tr></thead>
+            <tbody id="score-rows"></tbody>
+          </table>
+        </div>
+        <p class="caption">两方基于同一电路提议。相同位号只复算一次，统计分别计入双方。通过验收的备选也计入通过次数。</p>
+      </section>
+          <details id="model-trace" class="model-trace" hidden>
+            <summary id="model-name">查看模型提议</summary>
+            <p id="model-reason"></p>
+            <a id="model-input">模型输入</a>
+            <a id="model-output">原始回复</a>
+            <ol id="model-turns" hidden></ol>
+          </details>
       <section id="checks-panel" class="trace-panel comparison" aria-labelledby="checks-title" hidden>
         <header class="trace-heading">
           <h2 id="checks-title">逐项验收对照</h2>
@@ -236,6 +267,7 @@
         </div>
         <a id="comparison-json" class="comparison-link">对照 JSON</a>
       </section>
+      <footer>嘉立创 EDA · 交流仿真复验</footer>
     </main>
   </div>
 </body>

@@ -42,7 +42,7 @@ async function exerciseUI(report,files) {
   form.elements.caseId.value=sample.caseId;
   form.requestSubmit=()=>{};
   const payloads=[];
-  const ctx={document:{getElementById:id=>nodes[id],createElement:el,querySelectorAll:()=>[]},
+  const ctx={document:{getElementById:id=>nodes[id],createElement:el,createElementNS:el,querySelectorAll:()=>[]},
     ResizeObserver:class {observe(){}},requestAnimationFrame:()=>1,confirm:()=>false,
     FormData:class {constructor(){return Object.entries(form.elements).map(([k,v])=>[k,v.value])}},
     fetch:async(url,options)=>{
@@ -59,6 +59,20 @@ async function exerciseUI(report,files) {
   assert.deepEqual(payloads,[sample]);
   assert.equal(nodes['part-count'].textContent,'14 → 10');
   assert.equal(nodes.steps.items.length,13);
+  assert.match(nodes['graph-note'].textContent,/保留版.*R31/);
+  assert.equal(nodes['score-rows'].items.length,2);
+  assert.match(nodes['score-note'].textContent,/8 轮.*4 轮.*4 轮.*12 次/);
+  assert.equal(nodes['run-dual'].disabled,true);
+  nodes['show-circuit'].events.click();
+  assert.equal(nodes.chart.hidden,true);
+  assert.match(nodes.network['aria-label'],/断开 R11、R12、R21、R31。/);
+  await nodes.steps.items[0].events.click();
+  assert.match(nodes.network['aria-label'],/均连接/);
+  await nodes.steps.items[9].events.click();
+  assert.match(nodes.network['aria-label'],/R31、R41。/);
+  nodes['show-phase'].events.click();
+  assert.equal(nodes.chart.hidden,false);
+  assert.equal(nodes.schematic.hidden,true);
   assert.equal(nodes['model-turns'].items.length,8);
   assert.equal(nodes['checks-rows'].items.length,2);
   assert.match(nodes['result-notice'].textContent,/256.*32.*10.*3/);
@@ -70,7 +84,7 @@ async function exerciseUI(report,files) {
   await before.events.click();
   assert.match(nodes['graph-note'].textContent,/0.1376°/);
   await after.events.click();
-  assert.match(nodes['graph-note'].textContent,/0.2067°/);
+  assert.match(nodes['graph-note'].textContent,/已拒绝.*0.2067°/);
   assert.match(nodes.cursor.textContent,/120.2264.*0.2067°/);
   assert.equal(nodes['show-phase']['aria-pressed'],'true');
   nodes['jump-secondary'].events.click();
@@ -124,6 +138,7 @@ test('offline Studio exports a replayable project pair and detects tampering eve
   assert.equal(result.manifestFilesVerified,Object.keys(files).length-1);
   delete files['manifest.json'];
   for(const [name,change,reason] of [
+    ['result.json',s=>s.replace('"adopted": 4','"adopted": 3'),/证据不一致/],
     ['trial-9-waveform.csv',s=>s.replace(/(\n1,[^,]+,)[^\n]+/,(_,prefix)=>prefix+"99.1"),/证据不一致/],
     ['trial-12-waveform.csv',s=>s+' ',/证据不一致/],
     ['selected/sch/Schematic1/P1.esch2',s=>s.replaceAll('22000','23000'),/原理图|回读/],
@@ -138,10 +153,11 @@ test('offline Studio exports a replayable project pair and detects tampering eve
   }
 });
 
-test('legacy 0.8.0 gain-only evidence still verifies offline',async t=>{
+for (const [version,filename] of [['080','dual-rc'],['081','dual-rc-phase']])
+test('legacy '+version+' evidence still verifies offline',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'dual-legacy-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const files=unzipSync(readFileSync(new URL('../evidence/decision-080/dual-rc.zip',import.meta.url)));
+  const files=unzipSync(readFileSync(new URL('../evidence/decision-'+version+'/'+filename+'.zip',import.meta.url)));
   for(const [name,bytes] of Object.entries(files)){
     const path=join(dir,name);
     mkdirSync(dirname(path),{recursive:true});
@@ -150,4 +166,10 @@ test('legacy 0.8.0 gain-only evidence still verifies offline',async t=>{
   const verified=await verifyHandoff(dir);
   assert.equal(verified.decisionVerified,true);
   assert.equal(verified.retained,10);
+});
+
+test('configuration check does not expose the models, URLs or keys',async()=>{
+  const response=await request('/api/dual-status');
+  assert.equal(response.status,200);
+  assert.match(response.data.toString(),/^\{"configured":(true|false)\}$/);
 });
