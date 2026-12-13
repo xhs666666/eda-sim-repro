@@ -37,6 +37,7 @@
           <label class="field" id="sample-control">验收案例
             <select name="caseId">
               <option value="mixed-branches">可删旁路与必要负载</option>
+              <option value="decision-080">三级 RC · 双路决策与最小规模</option>
               <option value="active-070">有源低通 · OPA333 与理想跟随器</option>
               <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
               <option value="ladder-sense" data-min-db="-60">高阻采集 · 级间负载</option>
@@ -54,6 +55,11 @@
           </label>
 
           <div class="control-divider"></div>
+          <div id="decision-settings" hidden>
+            <h3>八条支路，逐轮试删</h3>
+            <p class="audit-help">各方从同一电路提议。保留 100 Hz 和 1 kHz 的原超限，201 点增益差不超过 0.1 dB，相位差不超过 0.2°。</p>
+            <p class="audit-help">决策后独立核对全部 256 种组合。本机模式使用两套规则，不请求模型。</p>
+          </div>
           <div id="active-settings" hidden>
             <h3>二阶 Sallen-Key 低通</h3>
             <p class="audit-help">供电 3.3 V，输入偏置 1.65 V。固定负反馈和输出负载，比较 R3、R4 的四种组合。</p>
@@ -86,6 +92,10 @@
           </fieldset>
         </fieldset>
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
+        <div id="dual-control" class="model-control" hidden>
+          <button class="button secondary" id="run-dual" type="submit">调用两个模型并复算</button>
+          <small>需预先配置两个模型。只发送固定样板、验收条件和试删结果，可能产生费用。</small>
+        </div>
         <div id="model-control" class="model-control">
           <button class="button primary" id="run-model" type="submit">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15" r="1.7"/></svg>

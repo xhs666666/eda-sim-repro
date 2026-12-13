@@ -1,6 +1,7 @@
 const node = id => document.getElementById(id);
 const form = node("configuration");
 const localButton = node("run");
+const dualButton = node("run-dual");
 const modelButton = node("run-model");
 const replayButton = node("run-replay");
 const canvas = node("chart");
@@ -256,7 +257,9 @@ function traceRow(step, original) {
   if (step) {
     const tag = document.createElement("span");
     tag.className = "status " + step.decision;
-    tag.textContent = active.format==="active-070"
+    tag.textContent = active.format==="decision-080"
+      ? {accepted:"采纳",alternative:"备选",rejected:"拒绝"}[step.decision]
+      : active.format==="active-070"
       ? (step.decision==="accepted" ? "候选" : "拒绝") : labels[step.decision];
     heading.append(tag);
   }
@@ -330,6 +333,46 @@ node("build-minimum").addEventListener("click", async () => {
   }
 });
 
+function decisionReport(data) {
+  const {assessment,thresholds,history,retained,removed} = data;
+  const checks = (trial,key) => trial.tests.map(t=>({
+    id:String(t.hz),label:"增益",hz:t.hz,minDb:t.minDb,db:t[key],status:t[key]<t.minDb?"fail":"pass",
+  }));
+  const test = assessment.tests[1];
+  let number = 0;
+  const steps = history.flatMap(row=>row.trials.map(t=>({
+    ref:"第"+row.turn+"轮 · "+t.ref, waveform:"trial-"+(++number)+"-waveform.csv",
+    decision:row.chosen===t.ref?"accepted":t.accepted?"alternative":"rejected",
+    db:t.tests[1].after, checks:checks(t,"after"),
+    reason:(t.reasons.join("、") || (row.chosen===t.ref?"符合全部判据":"同轮另一个方案偏差更小或并列")) +
+      " · 最大相差 "+t.phase.delta.toFixed(4)+"° · 累计试删 "+t.removed.join("、"),
+    sweep:{samples:201,toleranceDb:thresholds.gainToleranceDb,maxDeviationDb:t.gain.delta,
+      atHz:t.gain.hz,passed:t.gain.delta<=thresholds.gainToleranceDb}
+  })));
+  return {...data,title:"三级 RC · "+(data.mode==="live"?"双模型提议":"双规则离线试删"),
+    source:{type:"sample"},measurement:{hz:test.hz,minDb:test.minDb,sweep:{scale:"dec"}},
+    baseline:{...data.baseline,parts:[...data.ladder.backbone,...data.ladder.capacitors,...data.ladder.resistors]},
+    original:{db:test.before,failed:test.before<test.minDb,checks:checks(assessment,"before")},
+    current:{db:test.after},accepted:removed,finalPartCount:retained,steps};
+}
+
+function showProposals(report) {
+  node("model-trace").hidden = node("model-turns").hidden = false;
+  assign("model-name","查看 "+report.history.length+" 轮提议与取舍");
+  node("model-turns").replaceChildren(...report.history.map(row=>{
+    const line = document.createElement("li");
+    line.textContent = row.chosen ? "采纳 "+row.chosen : "本轮未删减";
+    for (const p of row.proposals) {
+      const reason = document.createElement("p");
+      const name = ({"rule/value":"按阻值","rule/loading":"按负载"})[p.name] ?? p.name;
+      reason.textContent = name+" · "+(p.error ? (p.error==="request_failed"?"请求失败":"无效提议")
+        : (p.ref ?? "停止")+" · "+p.reason)+(p.attempts>1?"（已重试）":"");
+      line.append(reason);
+    }
+    return line;
+  }));
+}
+
 function activeReport(data) {
   const base = data.combinations[0], chosen = data.combinations[data.selected.mask];
   const steps = data.combinations.slice(1).map(c => ({
@@ -348,13 +391,14 @@ function renderReport() {
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
   assign("report-title", title + (replay ? " · 历史回放" : ""));
+  const dual = active.format === "decision-080";
   const isFilter = active.format === "active-070";
   assign("trace-heading", isFilter ? "独立删减组合" : "试删记录");
   const origin = isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
-    " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : steps.length ? " · " + strategies[planSource] : ""));
+    " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : dual ? " · " + steps.length + " 次试删" : steps.length ? " · " + strategies[planSource] : ""));
   assign("baseline-value", db(original.db));
   assign("selected-value", db(current.db));
   assign("part-count", baseline.parts.length + " → " + finalPartCount);
@@ -364,6 +408,13 @@ function renderReport() {
   assign("verdict-note", !original.failed ? "无需启动试删" : accepted.length ? "删去 " + accepted.join("、") + " 后仍可复现超限" :
     steps.length ? "本轮候选均未获接受" : "未识别到可试删支路");
 
+  if (dual && (active.degraded || active.stop==="incomplete")) {
+    decision.className = "decision warning";
+    assign("verdict",active.stop==="incomplete"?"决策未完成":"模型响应不完整");
+    assign("verdict-note",accepted.length?"已验证删减 "+accepted.join("、"):"暂时保留原工程");
+  } else if (dual && !steps.length) {
+    assign("verdict-note","两方均建议停止");
+  }
   if (isFilter) {
     decision.className = "decision warning";
     assign("verdict","求解待复核");
@@ -376,6 +427,7 @@ function renderReport() {
   node("model-trace").open = false;
   for (const id of ["model-reason", "model-input", "model-output"]) node(id).hidden = !model;
   node("model-turns").hidden = !modelTurns;
+  if (dual) showProposals(active);
   if (model) {
     assign("model-name", model.name + " · 查看模型提议");
     assign("model-reason", "模型原话：" + model.reason);
@@ -423,23 +475,25 @@ function renderReport() {
   canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
-  selectStep(isFilter ? steps.find(step=>step.decision==="accepted") : steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
+  selectStep(dual ? steps.findLast(step=>step.decision==="accepted") ?? steps.at(-1) : isFilter ? steps.find(step=>step.decision==="accepted") : steps.findLast(step => step.decision === "rejected") ?? steps.at(-1));
 }
 
 function switchSource() {
   const imported = form.elements.source.value === "import";
   const filter = !imported && form.elements.caseId.value === "active-070";
+  const dual = !imported && form.elements.caseId.value === "decision-080";
+  node("decision-settings").hidden = node("dual-control").hidden = !dual;
   node("sample-control").hidden = imported;
-  node("model-control").hidden = imported || filter;
+  node("model-control").hidden = imported || filter || dual;
   node("active-settings").hidden = !filter;
-  node("passive-settings").hidden = node("passive-settings").disabled = filter;
-  localButton.textContent = filter ? "复算理想电路并回放运放波形" : "运行本机复验";
+  node("passive-settings").hidden = node("passive-settings").disabled = filter || dual;
+  localButton.textContent = dual ? "运行双规则离线复验" : filter ? "复算理想电路并回放运放波形" : "运行本机复验";
   replayButton.hidden = node("replay-hint").hidden = imported ||
     !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
   form.elements.project.required = imported;
-  localButton.classList.toggle("primary", imported || filter);
-  localButton.classList.toggle("secondary", !imported && !filter);
+  localButton.classList.toggle("primary", imported || filter || dual);
+  localButton.classList.toggle("secondary", !imported && !filter && !dual);
 }
 
 form.addEventListener("change", switchSource);
@@ -451,15 +505,18 @@ form.addEventListener("submit", async event => {
   if (localButton.disabled) return;
   const fields = Object.fromEntries(new FormData(form));
   const filter = fields.source === "sample" && fields.caseId === "active-070";
+  const dual = fields.source === "sample" && fields.caseId === "decision-080";
+  const useDual = dual && event.submitter === dualButton;
+  if (useDual && !confirm("将向两个已配置的模型发送固定三级 RC 样板和仿真反馈，最多 32 次请求，可能产生费用。确认继续？")) return;
   const useModel = event.submitter === modelButton;
   const replay = event.submitter === replayButton;
   if ((useModel || replay) && fields.order?.trim()) {
     status("请清空手工试删顺序，或选择运行本机复验。", true);
     return;
   }
-  localButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = true;
+  localButton.disabled = dualButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = true;
   form.setAttribute("aria-busy", "true");
-  status(replay ? "正在逐轮核对历史模型输入并重新仿真…" : useModel ? "正在复算基线并请求模型提出试删计划…" : "正在重建工程并复算波形…");
+  status(useDual ? "正在请求双模型并逐轮复算…" : replay ? "正在逐轮核对历史模型输入并重新仿真…" : useModel ? "正在复算基线并请求模型提出试删计划…" : "正在重建工程并复算波形…");
   notice(active ? "新一轮复验正在运行。当前显示的是上一次结果。" : "");
   if (!active) assign("chart-placeholder", "正在生成实测曲线");
   try {
@@ -470,7 +527,7 @@ form.addEventListener("submit", async event => {
     }
     const response = await fetch("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(filter ? {caseId:fields.caseId} : {
+      body: JSON.stringify(dual ? {caseId:fields.caseId,strategy:useDual?"dual-model":undefined} : filter ? {caseId:fields.caseId} : {
         caseId: fields.source === "sample" ? fields.caseId : undefined, project: fields.source === "import" ? fields.project : undefined,
         strategy: useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
         input: fields.input, output: fields.output, order: fields.order,
@@ -480,8 +537,16 @@ form.addEventListener("submit", async event => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "运行失败");
-    active = filter ? activeReport(data) : data;
+    active = dual ? decisionReport(data) : filter ? activeReport(data) : data;
     renderReport();
+    if (dual) {
+      const {oracle,gap,assessment} = data;
+      notice("八条支路共 "+oracle.total+" 种组合，"+oracle.feasible+" 种符合条件。最少保留 "+oracle.minimum+
+        " 件，共 "+oracle.best.length+" 种最小方案。本次"+(gap?"多保留 "+gap+" 件":"达到最小规模")+
+        "，最大增益差 "+db(assessment.gain.delta,4)+"，最大相差 "+assessment.phase.delta.toFixed(4)+"°。");
+      status(data.degraded?"部分模型提议缺失，请查看各轮记录。":useDual?"双模型试删完成。":"双规则复验完成，未调用模型。",data.degraded);
+      return;
+    }
     notice(filter ? "原版理想跟随器在 1 kHz 为 " + db(data.combinations[0].ideal.db,3) +
       "。图中曲线来自 OPAx333 归档，原版有 " + data.combinations[0].warnings.length +
       " 条收敛告警。候选仅供复现排查，详见完整证据。" : "");
@@ -491,7 +556,7 @@ form.addEventListener("submit", async event => {
     notice(active ? "本轮复验失败：" + error.message + "。当前显示的是上一次结果。" : "");
     if (!active) assign("chart-placeholder", "复验失败：" + error.message);
   } finally {
-    localButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = false;
+    localButton.disabled = dualButton.disabled = modelButton.disabled = replayButton.disabled = node("parameters").disabled = false;
     form.setAttribute("aria-busy", "false");
   }
 });

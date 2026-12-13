@@ -1,3 +1,4 @@
+import { run as runDecision, decisionFiles } from "./decision-080/cli.mjs";
 import { analyze } from "./active.mjs";
 import { exportMinimum } from "./export-minimum.mjs";
 import { randomUUID } from "node:crypto";
@@ -69,6 +70,11 @@ function artifact(res, id, file) {
   const modelTurn = /^model-turn-[1-6]-(?:input\.txt|reply\.json)$/;
   if (file === "evidence.zip") {
     const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    if (report.format === "decision-080") {
+      const files = decisionFiles(dir,report.attempts);
+      files["manifest.json"] = readFileSync(join(dir,"manifest.json"));
+      return sendZip(res,files,"decision-080-evidence.zip");
+    }
     const files = {};
     const activeFilter = report.format === "active-070";
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -109,6 +115,9 @@ function artifact(res, id, file) {
   }
   if (file === "project.zip") {
     const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    if (report.format==="decision-080" && report.selected?.project==="selected/selected.eprj3") {
+      return sendZip(res,projectFiles(join(dir,"selected"),"selected"),"decision-080-project.zip");
+    }
     if (report.format==="active-070" && report.selected?.project==="selected/selected.eprj3") {
       return sendZip(res,projectFiles(join(dir,"selected"),"selected"),"sallen-key-review.zip");
     }
@@ -120,7 +129,7 @@ function artifact(res, id, file) {
   if (file === "model-input.txt" || (modelTurn.test(file) && file.endsWith(".txt"))) {
     return send(res, 200, readFileSync(join(dir, file)), { "Content-Type": "text/plain; charset=utf-8" });
   }
-  if (["result.json", "model-reply.json"].includes(file) || modelTurn.test(file) || /^(original|trial-[1-6])-waveform\.csv$/.test(file)) {
+  if (["result.json", "model-reply.json"].includes(file) || modelTurn.test(file) || /^(original|trial-(?:[1-9]|1[0-6]))-waveform\.csv$/.test(file)) {
     return send(res, 200, readFileSync(join(dir, file)), {
       "Content-Type": file.endsWith(".json") ? "application/json" : "text/csv; charset=utf-8",
     });
@@ -152,6 +161,14 @@ export async function handle(req, res) {
         }
         const input = await readInput(req);
         const path = join(runs, id);
+        if (input.caseId==="decision-080") {
+          const live = input.strategy === "dual-model";
+          if (Object.keys(input).length !== (live ? 2 : 1)) throw Error("双路试删仅支持固定三级 RC 样板");
+          if (live && req.headers.origin !== "http://" + allowedHost)
+            return json(res,403,{error:"请在本机工作台确认双模型请求"});
+          await runDecision(live ? "live" : "offline",path);
+          return json(res,200,{id,...JSON.parse(readFileSync(join(path,"result.json"),"utf8"))});
+        }
         if (input.caseId==="active-070") {
           if (Object.keys(input).length!==1) throw Error("有源回放仅支持固定样板与原始扫频条件");
           return json(res,200,{id,...await analyze(path)});

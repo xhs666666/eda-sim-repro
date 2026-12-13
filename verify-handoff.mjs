@@ -64,8 +64,8 @@ const pinsFor = components => sortPins(components.flatMap(part =>
   part.pins.map((node, index) => [part.ref + "." + (index + 1), node])));
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function verifySavedProject(project, measurement, requireFile) {
-  const name = project.match(projectPattern)?.[1];
+function verifySavedProject(project, measurement, requireFile, allowSelected = false) {
+  const name = allowSelected && project === "selected/selected.eprj3" ? "selected" : project.match(projectPattern)?.[1];
   if (!name) throw new Error("无法定位交接工程");
   const path = requireFile(project);
   const receipt = JSON.parse(readFileSync(requireFile(name + "-readback.json"), "utf8"));
@@ -94,6 +94,11 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
     return inside(root, path);
   };
   const report = JSON.parse(readFileSync(requireFile("result.json"), "utf8"));
+  if (report.format==="decision-080") {
+    if (!listed) throw Error("缺少决策证据清单");
+    const {verifyDecision}=await import("./decision-080/evidence.mjs");
+    return {...await verifyDecision(requireFile,verifySavedProject,audit),manifestFilesVerified:listed.size};
+  }
   if (report.format==="active-070") {
     const {verifyActive}=await import("./active.mjs");
     return {...await verifyActive(root,report,requireFile), manifestFilesVerified:listed?.size??null};
