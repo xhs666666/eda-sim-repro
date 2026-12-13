@@ -1,3 +1,5 @@
+import { buildDemo } from "./demo.mjs";
+import { networkFor } from "./network.mjs";
 import { live as dualProviders } from './decision-080/decision.mjs';
 import { run as runDecision, decisionFiles } from "./decision-080/cli.mjs";
 import { analyze } from "./active.mjs";
@@ -167,17 +169,18 @@ export async function handle(req, res) {
         }
         const input = await readInput(req);
         const path = join(runs, id);
+        const respond = report => json(res,200,{id,...report,network:networkFor(report)});
         if (input.caseId==="decision-080") {
           const live = input.strategy === "dual-model";
           if (Object.keys(input).length !== (live ? 2 : 1)) throw Error("双路试删仅支持固定三级 RC 样板");
           if (live && req.headers.origin !== "http://" + allowedHost)
             return json(res,403,{error:"请在本机工作台确认双模型请求"});
           await runDecision(live ? "live" : "offline",path);
-          return json(res,200,{id,...JSON.parse(readFileSync(join(path,"result.json"),"utf8"))});
+          return respond(JSON.parse(readFileSync(join(path,"result.json"),"utf8")));
         }
         if (input.caseId==="active-070") {
           if (Object.keys(input).length!==1) throw Error("有源回放仅支持固定样板与原始扫频条件");
-          return json(res,200,{id,...await analyze(path)});
+          return respond(await analyze(path));
         }
         const live = input.strategy === "model";
         const replay = input.strategy === "replay";
@@ -190,13 +193,16 @@ export async function handle(req, res) {
           const { comparison, report } = await compareLadder({
             mode: live ? "live" : replay ? "replay" : "rules", target: path, caseId: input.caseId, settings: input,
           });
-          return json(res, 200, { id, ...report, comparison });
+          return respond({...report,comparison});
         }
         const result = await reduceProject(input, path, live ? proposeSample : undefined);
-        return json(res, 200, { id, ...result });
+        return respond(result);
       } finally {
         active = false;
       }
+    }
+    if (req.method==="GET" && route==="/demo.html") {
+      return send(res,200,buildDemo(),{"Content-Type":"text/html; charset=utf-8"});
     }
     if (req.method === "GET" && Object.hasOwn(assets, route)) {
       const [file, type] = assets[route];

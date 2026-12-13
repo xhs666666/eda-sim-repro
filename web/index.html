@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.8.2</small>
+      <strong>仿真复现工作台</strong><small>v0.8.3</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -125,6 +125,9 @@
       <header class="report-head">
         <div><h1 id="report-title">复验结果</h1><p id="report-subtitle">用扫频确认缩小后的工程仍能复现原有超限。</p></div>
         <div class="report-actions" id="report-actions" hidden>
+          <button id="present" aria-pressed="false" class="button secondary" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M10 3v14M4 10h1l1-3 1 6 1-3M12 7h4m-4 3h4m-4 3h2"/></svg>图波同屏
+          </button>
           <a id="download" class="button secondary">复现工程 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
           <a id="evidence-link" class="button secondary">完整证据 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
         </div>
@@ -155,10 +158,11 @@
           </header>
           <p id="graph-note">复验完成后显示实测曲线。</p>
           <div id="schematic" hidden>
-            <div class="drawing" tabindex="0" aria-label="三级 RC 电路图，可横向浏览">
-              <svg id="network" viewBox="0 0 740 260" role="img"></svg>
+            <p id="network-path"></p>
+            <div class="drawing" tabindex="0" aria-label="电路图，可横向浏览">
+              <svg id="network" role="group"></svg>
             </div>
-            <p id="network-note"></p>
+            <div class="network-footer"><p id="network-note"></p><button type="button" class="quiet" id="restore-network">回到保留版</button></div>
           </div>
           <div id="legend" class="legend" hidden>
             <span id="baseline-legend"><i class="baseline"></i>原始工程</span>
