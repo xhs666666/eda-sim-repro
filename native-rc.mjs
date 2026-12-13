@@ -17,13 +17,27 @@ function numeric(token) {
 export function readNative(path, measurement) {
   const info = statSync(path);
   if (!info.isFile() || info.size>65536) throw new Error("交流网表必须为 64 KiB 以内的文件");
-  const bytes = readFileSync(path);
+  const bytes=readFileSync(path);
+  const parsed=parseNative(bytes,basename(path),measurement);
+  return {...parsed,unchanged:()=>sha256(readFileSync(path))===parsed.stamp.sha256};
+}
+
+export function readUpload(file,measurement) {
+  if(typeof file?.name!=="string" || !/^[^/\\\x00-\x1f]{1,150}\.cir$/i.test(file.name) ||
+      typeof file.base64!=="string" || file.base64.length>87384) throw Error("请选择 64 KiB 以内的 .cir 文件");
+  const bytes=Buffer.from(file.base64,"base64");
+  if(bytes.toString("base64")!==file.base64) throw Error("文件编码无效");
+  return parseNative(bytes,file.name,measurement);
+}
+
+function parseNative(bytes,title,measurement) {
+  if(!bytes.length || bytes.length>65536) throw Error("交流网表必须为 64 KiB 以内的文件");
   const lines = new TextDecoder("utf-8",{fatal:true}).decode(bytes).split(/\r?\n/).map(s=>s.trim());
   if (!lines[0].startsWith("*")) throw new Error("网表首行须为以 * 开头的标题");
   const stamp = {sha256:sha256(bytes)};
-  const {input,output} = measurement;
+  let {input,output}=measurement??{};
   const names = new Map([["0","GND"],["gnd","GND"]]);
-  for (const n of [input,output]) {
+  for (const n of measurement?[input,output]:[]) {
     if (typeof n !== "string" || !/^[a-z][a-z0-9_]{0,31}$/i.test(n) || names.has(n.toLowerCase())) {
       throw new Error("输入与输出测点须不同且不能接地");
     }
@@ -55,7 +69,8 @@ export function readNative(path, measurement) {
       continue;
     }
     if (/^v[a-z0-9_]+$/i.test(words[0])) {
-      if (source || words.length<5 || node(words[1])!==input || node(words[2])!=="GND") bad();
+      if (!measurement) input=node(words[1]);
+      if (input==="GND" || source || words.length<5 || node(words[1])!==input || node(words[2])!=="GND") bad();
       const signal = /^(?:(?:dc\s+0(?:\.0+)?|pulse\(([^()]*)\))\s+)?ac\s+(\S+)(?:\s+(\S+))?$/i.exec(words.slice(3).join(" "));
       if (!signal || numeric(signal[2])!==1 || numeric(signal[3]??"0")!==0) bad();
       if (signal[1]!==undefined) {
@@ -74,11 +89,21 @@ export function readNative(path, measurement) {
     parts.push({ref,pins,value:String(value)});
   }
   if (!source || !ended || !sweep) throw new Error("缺少交流源、扫频或 .end");
+  if(!measurement) {
+    const degree=new Map();
+    for(const p of parts.filter(p=>!p.pins.includes("GND"))) {
+      for(const net of p.pins) degree.set(net,(degree.get(net)??0)+1);
+    }
+    const ends=[...degree].filter(([net,d])=>net!==input && d===1);
+    if(ends.length!==1 || degree.get(input)!==1) throw Error("无法识别唯一输入到输出的 RC 串联路径");
+    output=ends[0][0];
+    measurement={input,output};
+  }
   if (measurement.sweep!==undefined && !isDeepStrictEqual(measurement.sweep,sweep)) {
     throw new Error("导入网表的扫频设置不能被覆盖");
   }
   const spec=identifyLadder([...parts,{ref:"J1",pins:[input]},{ref:"J2",pins:[output]}],measurement);
-  return {title:basename(path),spec,sweep,stamp,bytes,parts,unchanged:()=>sha256(readFileSync(path))===stamp.sha256};
+  return {title,spec,sweep,stamp,bytes,parts,unchanged:()=>sha256(bytes)===stamp.sha256};
 }
 
 export function matchNative(imported,baseline) {

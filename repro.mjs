@@ -1,3 +1,5 @@
+import { transferPoints } from "./native-wave.mjs";
+import { phaseHeader } from "./sweep-check.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -142,10 +144,12 @@ export async function simulate(circuit, measurement, work, suffix) {
     return Math.hypot(v.real, v.img);
   };
   const gain = index => 20 * Math.log10(amplitude(measurement.output, index) / amplitude(measurement.input, index));
-  const rows = frequencies.map(({ real }, index) => [real, gain(index)]);
+  const phase=measurement.phaseToleranceDeg!==undefined;
+  const rows = phase ? transferPoints(result,measurement).map(p=>[p.frequencyHz,p.gainDb,p.phaseDeg])
+    : frequencies.map(({ real }, index) => [real, gain(index)]);
   if (rows.some(row => !row.every(Number.isFinite))) throw new Error("Non-finite gain");
   const acceptance = evaluateAcceptance(rows, measurement);
-  const csv = ["frequency_hz,gain_db", ...rows.map(row => row.join(","))];
+  const csv = [phase?phaseHeader:"frequency_hz,gain_db", ...rows.map(row => row.join(","))];
   writeFileSync(join(work, `${suffix}-waveform.csv`), csv.join("\n") + "\n");
   return { ...acceptance, deckSha256: hash(deck), engine: result.header.match(/^Command: (.+)$/m)?.[1] };
 }

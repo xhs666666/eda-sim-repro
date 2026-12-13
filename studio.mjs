@@ -1,3 +1,5 @@
+import { readUpload } from "./native-rc.mjs";
+import { validateMeasurement } from "./acceptance.mjs";
 import { buildDemo } from "./demo.mjs";
 import { networkFor } from "./network.mjs";
 import { live as dualProviders } from './decision-080/decision.mjs';
@@ -35,12 +37,17 @@ function send(res, status, body, headers = {}) {
 const json = (res, status, data) => send(res, status, JSON.stringify(data), { "Content-Type": "application/json; charset=utf-8" });
 
 async function readInput(req) {
-  let buffer = "";
+  const chunks=[];
+  let size=0;
   for await (const chunk of req) {
-    buffer += chunk;
-    if (Buffer.byteLength(buffer) > 8192) throw new Error("请求内容超过可处理长度");
+    chunks.push(Buffer.from(chunk));
+    size+=Buffer.byteLength(chunk);
+    if (size > 98304) throw new Error("请求内容超过可处理长度");
   }
-  const input = JSON.parse(buffer);
+  const input=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if(!input || typeof input!=="object" || Array.isArray(input)) throw Error("请求格式无效");
+  if(size>8192 && (!input.upload || Buffer.byteLength(JSON.stringify({...input,upload:undefined}))>8192))
+    throw Error("请求内容超过可处理长度");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("需要有效的运行参数");
   for (const field of ["project", "caseId", "input", "output", "order"]) {
     if (input[field] !== undefined && typeof input[field] !== "string") throw new Error(`参数格式无效 ${field}`);
@@ -150,7 +157,9 @@ export async function handle(req, res) {
       return json(res,200,{configured:true});
     }
     const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
-    if (req.method === "POST" && (route === "/api/run" || createMinimum)) {
+    if (req.method==="GET" && route==="/phase-guard.cir")
+      return send(res,200,readFileSync(join(root,"examples/native-rc/phase-guard.cir")),{"Content-Type":"text/plain; charset=utf-8"});
+    if (req.method === "POST" && (route === "/api/run" || route==="/api/inspect" || createMinimum)) {
       if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||
           !req.headers["content-type"]?.startsWith("application/json")) {
         return json(res, 403, { error: "请在本机工作台发起复验" });
@@ -168,6 +177,19 @@ export async function handle(req, res) {
           return json(res,200,{id, finalParts:report.finalPartCount, selected:report.selected});
         }
         const input = await readInput(req);
+        if (route==="/api/inspect") {
+          const {spec,sweep,parts}=readUpload(input.upload);
+          const {input:vin,output}=spec.core;
+          const {startHz,stopHz,points,pointsPerDecade}=sweep;
+          const i=Math.max(0,Math.min(points-1,Math.round(pointsPerDecade?
+            Math.log10(1000/startHz)*pointsPerDecade:(1000-startHz)*(points-1)/(stopHz-startHz))));
+          const hz=i===points-1?stopHz:pointsPerDecade?startHz*10**(i/pointsPerDecade):startHz+i*(stopHz-startHz)/(points-1);
+          validateMeasurement({sweep,hz,minDb:-18,toleranceDb:0.1});
+          return json(res,200,{input:vin,output,sweep,hz,levels:spec.ladder.levels,parts:parts.length,
+            branches:spec.others.map(p=>p.id)});
+        }
+        if(Object.hasOwn(input,"upload") && (input.project!==undefined || input.caseId!==undefined ||
+          (input.strategy!==undefined && input.strategy!=="sensitivity"))) throw Error("本地文件仅允许单独在本机复验");
         const path = join(runs, id);
         const respond = report => json(res,200,{id,...report,network:networkFor(report)});
         if (input.caseId==="decision-080") {
@@ -201,8 +223,8 @@ export async function handle(req, res) {
         active = false;
       }
     }
-    if (req.method==="GET" && route==="/demo.html") {
-      return send(res,200,buildDemo(),{"Content-Type":"text/html; charset=utf-8"});
+    if (req.method==="GET" && ["/demo.html","/phase-demo.html"].includes(route)) {
+      return send(res,200,buildDemo(route==="/phase-demo.html"?"phase-guard":"dual"),{"Content-Type":"text/html; charset=utf-8"});
     }
     if (req.method === "GET" && Object.hasOwn(assets, route)) {
       const [file, type] = assets[route];

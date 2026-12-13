@@ -1,6 +1,6 @@
 import { transferPoints } from "./native-wave.mjs";
 import { readNative, matchNative } from "./native-rc.mjs";
-import { auditMinimum } from "./minimum.mjs";
+import { auditMinimum, screenBranches } from "./minimum.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { passiveValue, readProject } from "./project-source.mjs";
 import { simulate } from "./repro.mjs";
-import { compareSweeps, readSweep } from "./sweep-check.mjs";
+import { compareSweeps, readSweep, phaseHeader } from "./sweep-check.mjs";
 import { compareAcceptance, validateMeasurement } from "./acceptance.mjs";
 
 const manifestName = "manifest.json";
@@ -108,6 +108,9 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
   if (report.baseline?.project !== "original/original.eprj3" || typeof report.selected !== "string") {
     throw new Error("交接记录缺少原始工程或选中工程");
   }
+  const phaseLimit=measurement.phaseToleranceDeg;
+  const phaseEnabled=phaseLimit!==undefined;
+  if(phaseEnabled!==(report.waveformHeader===phaseHeader)) throw Error("相位配置与波形记录不一致");
   const baseline = verifySavedProject(report.baseline.project, measurement, requireFile);
   if (baseline.stamp.schematic !== report.baseline.schematicSha256 ||
       pinsFor(baseline.components).length !== report.baseline.pinCount) {
@@ -142,7 +145,9 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
       requireFile(waveform);
       const evaluated = await simulate({ parts: saved.parts }, measurement, work, label);
       const rows = readSweep(work, label);
-      const archivedSweep = compareSweeps(readSweep(root, saved.name), rows, 1e-8);
+      const archivedRows=readSweep(root,saved.name);
+      if((archivedRows[0]?.length===3)!==phaseEnabled) throw Error("相位列与验收条件不一致");
+      const archivedSweep=compareSweeps(archivedRows,rows,1e-8,phaseEnabled?1e-8:undefined);
       if (!archivedSweep.passed || !archived || !compareAcceptance(evaluated, archived).passed ||
           evaluated.checks?.some((check, index) => !Number.isFinite(archived.checks[index].db) ||
             Math.abs(check.db - archived.checks[index].db) > 1e-8) ||
@@ -150,11 +155,44 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
         throw new Error(saved.name + " 的复算读数或曲线与随附记录不一致");
       }
       if (!saved.unchanged()) throw new Error(saved.name + " 的工程在复核中发生变化");
-      return { evaluated, rows };
+      return { evaluated, rows, archivedRows };
     };
     const before = await measure(baseline, report.original, "original");
     const after = selected === baseline ? before : await measure(selected, report.current ?? report.reproduced, "selected");
-    const sweep = compareSweeps(before.rows, after.rows, measurement.toleranceDb);
+    const sweep=compareSweeps(before.rows,after.rows,measurement.toleranceDb,phaseLimit);
+    // Rebuild every attempted removal, including rejected siblings, from the checked baseline.
+    if(phaseEnabled && report.planSource!=="exhaustive") {
+      const adopted=[],visited=new Set(),remainingRefs=new Set(knownShunts);
+      if(!Array.isArray(report.steps)||report.steps.length>6) throw Error("缺少逐次相位复算记录");
+      for(const [i,step] of report.steps.entries()) {
+        if(visited.has(step.ref)) throw Error("试删位号重复");
+        if(report.planSource==="sensitivity") {
+          const ranking=await screenBranches(baseline.spec,measurement,before.rows,adopted,remainingRefs);
+          if(!equal(ranking,step.ranking)||ranking[0]?.ref!==step.ref) throw Error("幅相预筛复算不一致");
+          remainingRefs.delete(step.ref);
+        } else if(step.ranking) throw Error("预筛记录与策略不符");
+        visited.add(step.ref);
+        if(step.decision==="protected" && baseline.parts.some(p=>p.ref===step.ref)&&!knownShunts.has(step.ref)) continue;
+        const name="trial-"+(i+1);
+        if(!knownShunts.has(step.ref)||step.waveform!==name+"-waveform.csv" || step.project!==name+"/"+name+".eprj3")
+          throw Error("试删记录与工程不符");
+        const trial=verifySavedProject(step.project,measurement,requireFile);
+        const expected=baseline.components.filter(p=>!adopted.includes(p.ref)&&p.ref!==step.ref);
+        if(!equal(pinsFor(expected),pinsFor(trial.components)) ||
+           trial.parts.some(p=>!expected.some(q=>q.ref===p.ref&&q.value===p.value))) throw Error("试删工程复算范围不符");
+        const result=await measure(trial,{...step,failed:step.db<measurement.minDb||!!step.checks?.some(c=>c.status!=="pass")},name);
+        // Saved sweeps must reproduce the exact peaks. Fresh solves can differ in the last digits.
+        const fresh=compareSweeps(before.rows,result.rows,measurement.toleranceDb,phaseLimit);
+        const {phase,gainPassed,...gain}=compareSweeps(before.archivedRows,result.archivedRows,measurement.toleranceDb,phaseLimit);
+        const ok=fresh.passed && compareAcceptance(before.evaluated,result.evaluated).passed;
+        gain.passed=gainPassed;
+        if(fresh.gainPassed!==gainPassed || fresh.phase.passed!==phase.passed ||
+          !equal(phase,step.phase)||!equal(gain,step.sweep)||step.decision!==(ok?"accepted":"rejected"))
+          throw Error("逐次幅相复算与试删判定不一致");
+        if(ok) adopted.push(step.ref);
+      }
+      if(!equal(adopted,removed)) throw Error("复算采纳记录不符");
+    }
     if (!sweep.passed || !compareAcceptance(before.evaluated, after.evaluated).passed) {
       throw new Error("选中工程无法在给定容差内复现原验收结果");
     }
@@ -171,7 +209,7 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
       baseline: { db: before.evaluated.db, failed: before.evaluated.failed, passives: baseline.parts.length },
       handoff: { db: after.evaluated.db, failed: after.evaluated.failed, passives: selected.parts.length },
       ...(before.evaluated.checks ? { baselineChecks: before.evaluated.checks, handoffChecks: after.evaluated.checks } : {}),
-      sweep,
+      sweep, ...(sweep.phase?{phase:sweep.phase}:{}),
     };
   } finally {
     rmSync(work, { recursive: true, force: true });

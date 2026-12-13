@@ -1,0 +1,8 @@
+* Phase-sensitive RC low-pass. The output load passes gain-only comparison.
+Vinput DRIVE 0 AC 1
+R10 SENSE DRIVE 10k
+C21 0 SENSE 220n
+R12 DRIVE 0 2meg
+R30 SENSE 0 1meg
+.ac DEC 50 1 10000
+.end

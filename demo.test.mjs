@@ -5,24 +5,25 @@ import {runInNewContext} from "node:vm";
 import {unzipSync} from "fflate";
 import {buildDemo} from "./demo.mjs";
 
-test("portable replay uses only the pinned evidence, with original downloads and no fetch",async()=>{
-  const html=buildDemo();
+for (const kind of ["dual","phase-guard"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
+  const phase=kind==="phase-guard";
+  const html=buildDemo(kind);
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/<script[^>]*src=|<link[^>]*href=/);
   const text=html.match(/<script id="offline-payload" type="application\/json">([\s\S]+?)<\/script>/)[1];
   const {data}=JSON.parse(text);
-  const zip=readFileSync("evidence/decision-082/dual-rc-review.zip");
+  const zip=readFileSync(phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
   assert.deepEqual(Buffer.from(data["evidence.zip"],"base64"),zip);
   const evidence=unzipSync(zip);
   const project=unzipSync(Buffer.from(data["project.zip"],"base64"));
   assert.equal(Object.keys(project).length,4);
   for(const [key,value] of Object.entries(project)) {
-    assert.ok(key.startsWith("selected/"));
+    assert.ok(key.startsWith(phase?"trial-1/":"selected/"));
     assert.deepEqual(value,evidence[key]);
   }
   for (const key of Object.keys(evidence).filter(k=>k==="result.json"||k.endsWith("-waveform.csv")))
     assert.equal(data[key],Buffer.from(evidence[key]).toString());
-  const el=()=>({classList:{toggle(){}},dataset:{},events:{},children:[],
+  const el=()=>({classList:{toggle(){}},dataset:{},events:{},children:[],querySelector(tag){return tag==="details"?{}:null},
     setAttribute(k,v){this[k]=v},addEventListener(k,fn){this.events[k]=fn},
     append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}});
   const nodes=Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>[m[1],el()]));
@@ -38,6 +39,16 @@ test("portable replay uses only the pinned evidence, with original downloads and
   assert.equal(nodes.present["aria-pressed"],"true");
   assert.equal(nodes.chart.hidden,false);
   assert.equal(nodes.schematic.hidden,false);
+  if(phase) {
+    assert.match(nodes["graph-note"].textContent,/保留版.*R12/);
+    assert.equal(nodes["screen-rows"].children.length,2);
+    await nodes.network.children.find(c=>c["data-part"]==="R30").events.click();
+    assert.match(nodes["graph-note"].textContent,/拒绝.*0.2851°.*超过容差/);
+    assert.equal(nodes["candidate-csv"].download,"trial-2-waveform.csv");
+    assert.equal(nodes["screen-rows"].children.length,1);
+    assert.equal(requests,0);
+    return;
+  }
   assert.match(nodes["graph-note"].textContent,/保留版.*0.1092°/);
   const branch=()=>nodes.network.children.find(child=>child["data-part"]==="R41");
   await branch().events.click();

@@ -4,7 +4,7 @@ import { compareSweeps } from "./sweep-check.mjs";
 
 // A batch shares only the ideal voltage source and ground. Internal nets and
 // element names use numeric indices, never spelling derived from user labels.
-async function batch(spec, measurement, sets) {
+export async function batch(spec, measurement, sets) {
   const { levels, backbone, capacitors, resistors } = spec.ladder;
   const { points } = sweepSettings(measurement);
   const deck = ["RC subset verification", "Vin source 0 DC 0 AC 1"];
@@ -27,8 +27,14 @@ async function batch(spec, measurement, sets) {
   };
   const freqs = get("frequency"), input = get("v(source)");
   const magnitude = v => Math.hypot(v.real,v.img);
-  return outputs.map(name => get(name).map((sample,i) =>
-    [freqs[i].real,20 * Math.log10(magnitude(sample) / magnitude(input[i]))]));
+  return outputs.map(name => get(name).map((sample,i) => {
+    const row=[freqs[i].real,20*Math.log10(magnitude(sample)/magnitude(input[i]))];
+    if(measurement.phaseToleranceDeg!==undefined) {
+      const degrees=(Math.atan2(sample.img,sample.real)-Math.atan2(input[i].img,input[i].real))*180/Math.PI;
+      row.push(((degrees+180)%360+360)%360-180);
+    }
+    return row;
+  }));
 }
 
 export async function auditMinimum(project, measurement, removed, original, selected) {
@@ -51,16 +57,17 @@ export async function auditMinimum(project, measurement, removed, original, sele
     const waves = await batch(spec,measurement,sets);
     for (const [i,drop] of sets.entries()) {
       const rows = waves[i];
-      const sweep = compareSweeps(original,rows,measurement.toleranceDb);
+      const sweep = compareSweeps(original,rows,measurement.toleranceDb,measurement.phaseToleranceDeg);
       const after = evaluateAcceptance(rows,measurement);
       const acceptance = compareAcceptance(before,after);
       const feasible = acceptance.passed && sweep.passed;
       const witness = !drop.length ? original : drop.join(",") === chosen ? selected : null;
-      if (witness && (!feasible || !compareSweeps(witness,rows,1e-8).passed)) {
+      if (witness && (!feasible || !compareSweeps(witness,rows,1e-8,sweep.phase?1e-8:undefined).passed)) {
         throw new Error("组合复算与单独复算不符，无法确认最小规模");
       }
       subsets.push({
         removed:drop, feasible, db:after.db, maxDeviationDb:sweep.maxDeviationDb,
+        ...(sweep.phase?{phase:sweep.phase}:{}),
         atHz:sweep.atHz, changed:acceptance.changes.map(c=>c.id),
         ...(after.checks ? { checks:after.checks.map(({id,status,db})=>({id,status,db})) } : {}),
       });
@@ -75,4 +82,26 @@ export async function auditMinimum(project, measurement, removed, original, sele
     minimumParts:parts.length-maximum, gap:maximum-removed.length,
     best:valid.filter(c=>c.removed.length===maximum).map(c=>c.removed), subsets,
   };
+}
+
+// A local look-ahead uses the same accepted circuit for every candidate in one round.
+// Rank feasible changes first, then minimize the larger fraction of either tolerance.
+export async function screenBranches(spec,measurement,baseline,adopted,remaining) {
+  const refs=[...remaining].sort();
+  const ladder={...spec.ladder};
+  for(const key of ["backbone","resistors","capacitors"]) {
+    ladder[key]=[...ladder[key]].sort((a,b)=>a.ref.localeCompare(b.ref,"en"));
+  }
+  const waves=await batch({ladder},measurement,refs.map(ref=>[...adopted,ref]));
+  const before=evaluateAcceptance(baseline,measurement);
+  const fraction=(value,limit)=>limit?value/limit:value?Infinity:0;
+  const candidates=waves.map((rows,i)=>{
+    const s=compareSweeps(baseline,rows,measurement.toleranceDb,measurement.phaseToleranceDeg);
+    const ok=s.passed && compareAcceptance(before,evaluateAcceptance(rows,measurement)).passed;
+    const ratio=Math.max(fraction(s.maxDeviationDb,s.toleranceDb),fraction(s.phase.delta,s.phase.limit));
+    return {ref:refs[i],ok,db:Number(s.maxDeviationDb.toFixed(8)),deg:Number(s.phase.delta.toFixed(8)),
+      ratio:Number.isFinite(ratio)?Number(ratio.toFixed(8)):null};
+  });
+  return candidates.sort((a,b)=>Number(b.ok)-Number(a.ok)||
+    (a.ratio??Infinity)-(b.ratio??Infinity)||a.ref.localeCompare(b.ref,"en"));
 }

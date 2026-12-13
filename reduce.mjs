@@ -1,4 +1,5 @@
-import { readNative, matchNative } from "./native-rc.mjs";
+import { screenBranches } from "./minimum.mjs";
+import { readNative, readUpload, matchNative } from "./native-rc.mjs";
 import { verifyHandoff } from "./verify-handoff.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { cases } from "./cases.mjs";
 import { buildCircuit, simulate } from "./repro.mjs";
 import { readProject } from "./project-source.mjs";
 import { circuitRoles } from "./schematic.mjs";
-import { checkSavedSweeps } from "./sweep-check.mjs";
+import { checkSavedSweeps, phaseHeader, readSweep } from "./sweep-check.mjs";
 import { compareAcceptance, validateMeasurement } from "./acceptance.mjs";
 
 function getMeasurement(body, fallback) {
@@ -16,7 +17,7 @@ function getMeasurement(body, fallback) {
     hz: body.hz ?? fallback.hz, minDb: body.minDb ?? fallback.minDb,
     toleranceDb: body.toleranceDb ?? fallback.toleranceDb,
   };
-  for (const key of ["checks", "sweep"]) {
+  for (const key of ["checks", "sweep","phaseToleranceDeg"]) {
     const setting = body[key] !== undefined ? body[key] : fallback[key];
     if (setting !== undefined) value[key] = setting;
   }
@@ -24,12 +25,15 @@ function getMeasurement(body, fallback) {
 }
 
 export async function reduceProject(body, work, propose, choose) {
-  const custom = typeof body.project === "string" && body.project.trim();
+  const path=typeof body.project==="string" && body.project.trim();
+  const upload=Object.hasOwn(body,"upload");
+  if(upload && (body.project!==undefined || body.caseId!==undefined)) throw Error("只能指定一个工程来源");
+  const custom=upload||path;
   const sample = Object.hasOwn(cases, body.caseId) ? cases[body.caseId] : cases["mixed-branches"];
   const measurement = getMeasurement(body, custom ? cases["mixed-branches"].measurement : sample.measurement);
-  const native = custom && /\.cir$/i.test(custom);
+  const native = upload || path && /\.cir$/i.test(path);
   if ((custom && propose) || (native && choose)) throw new Error("本地工程不发给模型");
-  const imported = custom ? (native ? readNative : readProject)(custom,measurement) : null;
+  const imported=upload ? readUpload(body.upload,measurement) : path ? (native?readNative:readProject)(path,measurement) : null;
   if (native) measurement.sweep=imported.sweep;
   validateMeasurement(measurement);
   if (!imported && [measurement.input, measurement.output].join(",") !== "VIN,VOUT") {
@@ -42,6 +46,9 @@ export async function reduceProject(body, work, propose, choose) {
   if ((propose || choose) && plan.length) {
     throw new Error("模型运行不能同时指定手工顺序，请使用公开样板");
   }
+  const screening=body.strategy==="sensitivity";
+  if(screening && (!imported || plan.length || propose || choose || measurement.phaseToleranceDeg===undefined))
+    throw Error("幅相预筛仅用于启用相位验收且未指定顺序的本地工程");
   const protectedRefs = spec.ladder
     ? new Set([...spec.ladder.backbone, ...spec.ladder.capacitors].map(part => part.ref))
     : new Set([role.resistor, role.capacitor]);
@@ -79,10 +86,16 @@ export async function reduceProject(body, work, propose, choose) {
   const steps = [], accepted = [], modelTurns = [];
   let selected = baseline.project, current = original;
   if (original.failed) {
+    const baseRows=screening?readSweep(work,"original"):null;
     const remaining = new Set(branches.map(part => part.id));
     const count = Math.min(budget, choose ? remaining.size : order.length);
     for (let index = 0; index < count; index++) {
-      let ref = order[index];
+      let ref = order[index], ranking;
+      if(screening) {
+        ranking=await screenBranches(spec,measurement,baseRows,accepted,remaining);
+        ref=ranking[0].ref;
+        remaining.delete(ref);
+      }
       if (choose) {
         const proposal = await choose({
           measurement, baselineDb: original.db, currentDb: current.db,
@@ -108,18 +121,21 @@ export async function reduceProject(body, work, propose, choose) {
       const circuit = buildCircuit(spec, work, name, [...accepted, ref]);
       const result = await simulate(circuit, measurement, work, name);
       const delta = result.db - original.db;
-      const sweep = checkSavedSweeps(work, name, measurement.toleranceDb);
+      const {phase,gainPassed,...sweep}=checkSavedSweeps(work,name,measurement.toleranceDb,measurement.phaseToleranceDeg);
+      if(phase) sweep.passed=gainPassed;
       const acceptance = compareAcceptance(original, result);
-      const retained = acceptance.passed && sweep.passed;
+      const retained = acceptance.passed && sweep.passed && (!phase||phase.passed);
       if (retained) {
         accepted.push(ref);
         selected = circuit.project;
         current = result;
       }
       steps.push({
-        ref, decision: retained ? "accepted" : "rejected", db: result.db, delta, sweep,
+        ...(ranking?{ranking}:{}),
+        ref, decision: retained ? "accepted" : "rejected", db: result.db, delta, sweep, ...(phase?{phase}:{}),
         ...(result.checks ? { checks: result.checks, acceptance } : {}),
         reason: retained ? "验收结果保留，整段扫频都在容差内" :
+          phase && !phase.passed ? "最大相位差 "+phase.delta.toFixed(4)+"° 超过 "+phase.limit+"°"+(sweep.passed?"":"，增益也超差") :
           acceptance.changes.length ? "验收状态变化：" + acceptance.changes.map(check => check.label).join("、") :
             result.failed ? "仍然超限，但扫频曲线变化超过容差" : "原有超限消失，保留该支路",
         project: circuit.project, waveform: `${name}-waveform.csv`,
@@ -130,10 +146,11 @@ export async function reduceProject(body, work, propose, choose) {
   const report = {
     title: imported?.title ?? sample.title,
     source: imported ? { type: native ? "spice-ac" : "imported", stamp: imported.stamp } : { type: "sample" },
-    planSource: modelTurns.length ? "adaptive" : model ? "model" : plan.length ? "provided" :
+    planSource: screening?"sensitivity":modelTurns.length ? "adaptive" : model ? "model" : plan.length ? "provided" :
       body.strategy === "heuristic" ? "heuristic" : "topology",
     ...(model ? { model } : {}),
     ...(modelTurns.length ? { modelTurns } : {}),
+    ...(measurement.phaseToleranceDeg===undefined?{}:{waveformHeader:phaseHeader}),
     measurement, baseline, original, current, selected, steps, accepted,
     budget, simulations: 1 + steps.filter(step => step.project).length,
     finalPartCount: baseline.parts.length - accepted.length,

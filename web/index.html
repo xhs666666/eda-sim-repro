@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.8.3</small>
+      <strong>仿真复现工作台</strong><small>v0.9.0</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -51,11 +51,25 @@
               <option value="lost-measurement">保护主信号通路</option>
             </select>
           </label>
-          <label class="field" id="project-control" hidden>本地 .eprj3 或 .cir 文件路径
-            <input name="project" placeholder="/path/to/project.eprj3" autocomplete="off" spellcheck="false">
-            <small>支持单页 RC 梯形工程或交流仿真网表。网表沿用原扫频，须填写实际输入和输出网名。完整证据将包含原始 .cir。</small>
-          </label>
-
+          <section id="project-control" hidden>
+            <div id="drop-net">
+              <input type="file" id="net-file" accept=".cir" aria-label="选择交流网表">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5"/></svg>
+              <strong>选择或拖入 .cir 网表</strong>
+              <small>自动识别端口与扫频 · 64 KiB 内</small>
+            </div>
+            <button id="try-net" class="text-action" type="button">载入相位验收示例</button>
+            <div id="net-summary" hidden>
+              <strong id="net-name"></strong>
+              <p id="net-route"></p><p id="net-sweep"></p>
+              <button id="clear-net" class="text-action" type="button">移除文件</button>
+            </div>
+            <p id="net-error" role="alert"></p>
+            <label class="field" id="path-field">或填写本机工程路径
+              <input name="project" placeholder=".eprj3 或 .cir 完整路径" autocomplete="off" spellcheck="false">
+            </label>
+            <small>仅本机处理。支持 1 至 3 级无源 RC。完整证据会包含原始网表，请留意分享范围。</small>
+          </section>
           <div class="control-divider"></div>
           <div id="decision-settings" hidden>
             <h3>固定验收条件</h3>
@@ -85,6 +99,11 @@
             <label class="field">增益下限 <span class="unit-field"><input name="minDb" type="number" step="any" min="-200" max="30" value="-18" required><span>dB</span></span></label>
             <label class="field">扫频容差 <span class="unit-field"><input name="toleranceDb" type="number" step="0.01" min="0" max="20" value="0.1" required><span>dB</span></span></label>
           </div>
+          <fieldset id="phase-settings" hidden disabled>
+            <label class="field">相位容差 <span class="unit-field"><input name="phaseLimit" type="number" step="any" min="0" max="180" value="0.2" required><span>°</span></span></label>
+            <label class="audit-option"><input type="checkbox" name="screen" checked>按幅相影响选择试删顺序</label>
+            <small>每轮先比较剩余支路，优先试删偏差较小的合格候选。手动顺序优先。</small>
+          </fieldset>
           <details class="order">
             <summary>自定义扫频和验收项</summary>
             <label class="field">验收配置 JSON
@@ -224,6 +243,13 @@
             <a id="model-output">原始回复</a>
             <ol id="model-turns" hidden></ol>
           </details>
+      <section id="screen-panel" class="comparison" hidden>
+        <header class="trace-heading"><h2>幅相预筛</h2><p id="screen-note"></p></header>
+        <div class="comparison-scroll" tabindex="0" aria-label="本轮预筛结果">
+          <table><thead><tr><th>候选支路</th><th>最大增益差</th><th>最大相位差</th><th>预筛</th></tr></thead>
+          <tbody id="screen-rows"></tbody></table>
+        </div>
+      </section>
       <section id="checks-panel" class="trace-panel comparison" aria-labelledby="checks-title" hidden>
         <header class="trace-heading">
           <h2 id="checks-title">逐项验收对照</h2>

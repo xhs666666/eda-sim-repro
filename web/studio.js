@@ -7,7 +7,7 @@ const replayButton = node("run-replay");
 const canvas = node("chart");
 const slider = node("cursor-position");
 const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
-const strategies = { model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
+const strategies = { sensitivity:"本机幅相预筛", model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
 const palette = {
   original: "#315769", trial: "#cf5b34", delta: "#16776e", limit: "#be5833", text: "#716e65",
   grid: "#e9e6df", cursor: "#91897d", overflow: "#ffede2",
@@ -420,14 +420,16 @@ if(compact) {
 }
 
 function syncTrace(mode) {
-  if(active.format!=="decision-080") return;
-  const secondary=picture.frequency===active.original.checks[0].hz;
-  const labels={gain:secondary?"100 Hz 增益":"1 kHz 增益",phase:"最大相差",delta:"最大增益差",circuit:"断开支路"};
+  const dual=active.format==="decision-080";
+  if(!dual && !active.waveformHeader) return;
+  const secondary=dual && picture.frequency===active.original.checks[0].hz;
+  const labels={gain:hz(picture.frequency)+" 增益",phase:"最大相差",delta:"最大增益差",circuit:"断开支路"};
   assign("trace-note",labels[mode]);
   const steps=[null,...active.steps];
-  document.querySelectorAll(".dual-list .trace-gain").forEach((cell,i)=>{
+  document.querySelectorAll(".trace-group .trace-gain").forEach((cell,i)=>{
     const step=steps[i];
-    cell.textContent=mode==="phase"?degrees(step?.phase.delta??0)
+    if(step && !step.waveform && mode!=="circuit") {cell.textContent="—";return}
+    cell.textContent=mode==="phase"?degrees(step?.phase?.delta??0)
       :mode==="delta"?db(step?.sweep.maxDeviationDb??0,4)
       :mode==="circuit"?(step?.removed.length??0)+" 条":db(secondary?(step?.checks??active.original.checks)[0].db:(step?.db??active.original.db),4);
   });
@@ -553,6 +555,7 @@ async function selectStep(step, requestedMode=viewMode) {
         Math.abs(Math.max(...phaseDiff.map(p=>p[1]))-phase.delta)>1e-7) throw Error("相位曲线与判定记录不符。");
     }
     renderChecks(step);
+    showScreening(step);
     assign("step-reason",step?step.ref+" · "+step.reason:"");
     const check=report.format==="decision-080" && requestedMode==="gain" && picture?.frequency===report.original.checks[0].hz
       ?report.original.checks[0]:report.measurement;
@@ -612,11 +615,27 @@ function traceRow(step, original) {
   if (step && active.format!=="decision-080") {
     const reason = document.createElement("span");
     reason.className = "trace-reason";
-    reason.textContent = step.reason;
+    reason.textContent = step.reason+(step.phase?.passed?" · 最大相差 "+degrees(step.phase.delta):"");
     row.append(reason);
   }
   row.addEventListener("click", () => compact.matches ? inspectTurn(step,viewMode) : selectStep(step));
   return row;
+}
+
+function showScreening(step) {
+  node("screen-panel").hidden=!step?.ranking;
+  if(!step?.ranking) return;
+  const m=active.measurement;
+  assign("screen-note","本轮先复算 "+step.ranking.length+" 条候选支路，选择 "+step.ref+
+    " 写入工程复验。增益容差 "+db(m.toleranceDb)+"，相位容差 "+m.phaseToleranceDeg+"°。");
+  node("screen-rows").replaceChildren(...step.ranking.map(item=>{
+    const tr=document.createElement("tr");
+    if(item.ref===step.ref) tr.className="inspected";
+    for(const v of [item.ref+(item.ref===step.ref?" · 本次试删":""),db(item.db,5),degrees(item.deg),item.ok?"通过":"未通过"]) {
+      const td=document.createElement("td");td.textContent=v;tr.append(td);
+    }
+    return tr;
+  }));
 }
 
 function renderMinimum(minimum) {
@@ -639,6 +658,7 @@ function renderMinimum(minimum) {
     const row = document.createElement("tr");
     const issues = s.changed.map(id=>names.get(id) ?? id);
     if (s.maxDeviationDb > minimum.measurement.toleranceDb) issues.push("扫频超差");
+    if(s.phase && !s.phase.passed) issues.push("最大相差 "+degrees(s.phase.delta));
     if (!issues.length && !s.feasible) issues.push("原超差消失");
     if (s.feasible) row.className = "feasible";
     for (const value of [s.removed.join("、") || "原版",db(s.maxDeviationDb,6),hz(s.atHz),
@@ -716,7 +736,7 @@ function compareTurns(report) {
   const panel=node("turn-compare");
   panel.hidden=true;
   node("turn-options").replaceChildren();
-  if (!report.waveformHeader) return;
+  if (report.format!=="decision-080" || !report.waveformHeader) return;
   const alternatives=new Map();
   const selected=report.steps.findLast(step=>step.decision==="accepted");
   for (const next of report.steps) {
@@ -793,7 +813,7 @@ function renderReport() {
   const isFilter = active.format === "active-070";
   assign("trace-note","选择记录查看波形");
   assign("trace-heading", isFilter ? "独立删减组合" : "试删记录");
-  const origin = archive ? "双规则离线回放" : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
+  const origin = archive ? (dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
@@ -872,7 +892,8 @@ function renderReport() {
   list.replaceChildren(...[null, ...steps].map(step => traceRow(step, original)));
   picture = undefined;
   waveforms.clear();
-  viewMode = dual ? "phase" : "gain";
+  node("screen-panel").hidden=true;
+  viewMode = dual || active.waveformHeader ? "phase" : "gain";
   node("schematic").hidden=true;
   node("chart-frame").hidden=false;
   node("step-reason").hidden=true;
@@ -885,13 +906,86 @@ function renderReport() {
   selectStep(retainedStep());
 }
 
+let upload,reading=false,revision=0,sourceMode="sample";
+const localFields=["input","output","hz","minDb","toleranceDb","acceptance","order"];
+const fieldValues={};
+function rememberSource(next) {
+  if(sourceMode===next || !form.elements.input) return;
+  fieldValues[sourceMode]=Object.fromEntries(localFields.map(k=>[k,form.elements[k].value]));
+  const defaults={input:"VIN",output:"VOUT",hz:"1000",minDb:"-18",toleranceDb:"0.1",acceptance:"",order:""};
+  for(const [key,value] of Object.entries(fieldValues[next]??defaults)) form.elements[key].value=value;
+  sourceMode=next;
+}
+
+function resetUpload() {
+  ++revision;
+  reading=false;
+  upload=undefined;
+  node("net-summary").hidden=true;
+  node("net-file").value="";
+  assign("net-error","");
+  switchSource();
+}
+
+async function inspectFile(file) {
+  if(localButton.disabled || form.elements.source.value!=="import" || archive) return;
+  resetUpload();
+  const ticket=revision;
+  reading=true;
+  form.elements.project.value="";
+  assign("net-error","正在核对网表…");
+  status("");
+  if(active) notice("网表已更改。当前显示上一次复验结果。");
+  try {
+    if(!file || !/\.cir$/i.test(file.name) || file.size>65536) throw Error("请选择 64 KiB 以内的 .cir 文件");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const source={name:file.name,base64:btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""))};
+    const response=await fetch("/api/inspect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({upload:source})});
+    const info=await response.json();
+    if(ticket!==revision) return;
+    if(!response.ok) throw Error(info.error||"无法解析该文件");
+    upload=source;
+    const {startHz,stopHz,points}=info.sweep;
+    assign("net-name",source.name);
+    assign("net-route",info.levels.join(" → "));
+    assign("net-sweep",info.parts+" 件 · "+info.branches.length+" 条旁路 · "+points+" 点，"+hz(startHz)+" – "+hz(stopHz));
+    for(const k of ["input","output","hz"]) form.elements[k].value=info[k];
+    for(const k of ["acceptance","order"]) form.elements[k].value="";
+    node("net-summary").hidden=false;
+    assign("net-error","");
+  } catch(error) {
+    if(ticket===revision) assign("net-error",error.message);
+  } finally {
+    if(ticket===revision) {reading=false;switchSource()}
+  }
+}
+node("clear-net").addEventListener("click",()=>{resetUpload();status("已移除网表，请选择文件或填写路径。")});
+node("net-file").addEventListener("change",event=>inspectFile(event.target.files[0]));
+node("try-net").addEventListener("click",async()=>{
+  const ticket=revision;
+  try {
+    const response=await fetch("/phase-guard.cir");
+    if(!response.ok) throw Error("示例网表读取失败");
+    const blob=await response.blob();
+    if(ticket===revision) await inspectFile(new File([blob],"phase-guard.cir"));
+  } catch(error) {assign("net-error",error.message)}
+});
+for(const type of ["dragover","dragleave","drop"]) node("drop-net").addEventListener(type,event=>{
+  event.preventDefault();
+  node("drop-net").classList.toggle("over",type==="dragover");
+  if(type==="drop") inspectFile(event.dataTransfer.files[0]);
+});
+
 function switchSource() {
   const imported = form.elements.source.value === "import";
   const filter = !imported && form.elements.caseId.value === "active-070";
   const dual = !imported && form.elements.caseId.value === "decision-080";
   node("decision-settings").hidden = node("dual-control").hidden = !dual;
   node("sample-control").hidden = imported;
-  form.elements.project.disabled = !imported;
+  rememberSource(imported?"import":"sample");
+  node("phase-settings").hidden=node("phase-settings").disabled=!imported;
+  form.elements.project.disabled = !imported || !!upload;
+  node("path-field").hidden=!!upload;
   node("model-control").hidden = imported || filter || dual;
   node("active-settings").hidden = !filter;
   node("passive-settings").hidden = node("passive-settings").disabled = filter || dual;
@@ -899,12 +993,14 @@ function switchSource() {
   replayButton.hidden = node("replay-hint").hidden = imported ||
     !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
-  form.elements.project.required = imported;
+  form.elements.project.required = imported && !upload;
   localButton.classList.toggle("primary", imported || filter || dual);
   localButton.classList.toggle("secondary", !imported && !filter && !dual);
 }
 
-form.addEventListener("change", () => {
+form.addEventListener("change", event => {
+  if(event?.target===node("net-file")) return;
+  if(reading && form.elements.source.value!=="import") resetUpload();
   switchSource();
   if(active) {
     status("设置已更改，请运行复验。");
@@ -917,7 +1013,9 @@ form.elements.caseId.addEventListener("change", event => {
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (archive || localButton.disabled) return;
+  if(reading) {status("请等待网表预检结束。");return}
   const fields = Object.fromEntries(new FormData(form));
+  const imported=fields.source==="import";
   const filter = fields.source === "sample" && fields.caseId === "active-070";
   const dual = fields.source === "sample" && fields.caseId === "decision-080";
   const useDual = dual && event.submitter === dualButton;
@@ -944,7 +1042,8 @@ form.addEventListener("submit", async event => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(dual ? {caseId:fields.caseId,strategy:useDual?"dual-model":undefined} : filter ? {caseId:fields.caseId} : {
         caseId: fields.source === "sample" ? fields.caseId : undefined, project: fields.source === "import" ? fields.project : undefined,
-        strategy: useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
+        upload:imported ? upload : undefined,phaseToleranceDeg:imported?Number(fields.phaseLimit):undefined,
+        strategy:imported ? (fields.screen && !fields.order?.trim()?"sensitivity":undefined) : useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
         input: fields.input, output: fields.output, order: fields.order,
         hz: Number(fields.hz), minDb: Number(fields.minDb), toleranceDb: Number(fields.toleranceDb),
         ...extra,
@@ -954,11 +1053,16 @@ form.addEventListener("submit", async event => {
     if (!response.ok) throw new Error(data.error || "运行失败");
     active = dual ? decisionReport(data) : filter ? activeReport(data) : data;
     renderReport();
-    if(startPresentation && active.network) setPresentation(true);
+    if((startPresentation || (imported && upload)) && active.network) setPresentation(true);
     startPresentation=false;
     if(compact.matches && !node("rail").hidden) {
       showSettings(false);
       node("results").scrollIntoView({block:"start"});
+    }
+    if(imported) {
+      notice("本机复验 · "+data.measurement.input+" → "+data.measurement.output+" · 增益容差 "+db(data.measurement.toleranceDb)+" · 相位容差 "+data.measurement.phaseToleranceDeg+"°"+(data.source.type==="spice-ac"?" · 证据包含原网表":""),true);
+      status("本机复验完成。");
+      return;
     }
     if (dual) {
       decisionNotice(data);
@@ -1008,14 +1112,16 @@ if (typeof location!=="undefined") {
 dualButton.disabled=true;
 if(archive) {
   const report=JSON.parse(archive.data["result.json"]);
-  active=decisionReport({...report,network:archive.network});
+  const data={...report,network:archive.network};
+  active=report.format==="decision-080" ? decisionReport(data) : data;
   for(const [id,file] of Object.entries({download:"project.zip","evidence-link":"evidence.zip",
     "report-link":"result.json","baseline-csv":"original-waveform.csv","candidate-csv":"trial-waveform.csv"})) {
     node(id).download=file;
   }
   setPresentation(true);
   renderReport();
-  decisionNotice(report);
+  if(report.format==="decision-080") decisionNotice(report);
+  else notice("离线回放 · 点 R30 查看相位超差，再切到增益差核对。完整证据包含示例网表。",true);
 } else {
   checkProviders();
   switchSource();

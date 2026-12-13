@@ -290,3 +290,16 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
 }
 #network.medium { min-width:430px }
 .drawing:has(.medium) { min-height:212px }
+
+/* Local AC file inspection */
+#drop-net { position:relative; display:grid; justify-items:center; padding:16px 6px; border:1px dashed #aba497; border-radius:12px; background:var(--panel); font-size:13px }
+#drop-net input { opacity:0; position:absolute; inset:0; width:100%; height:100%; cursor:pointer }
+#drop-net svg { color:var(--rust); width:24px; height:24px; margin-bottom:6px }
+#drop-net small { margin-top:4px; font-size:11px }
+#drop-net:hover,#drop-net.over,#drop-net:focus-within { background:var(--tint); border-color:var(--rust) }
+.text-action { color:var(--rust); font-size:12px; padding:6px 0 }
+.text-action:hover { text-decoration:underline }
+#net-summary { background:#e7eee8; border-radius:10px; padding:10px 12px 5px; color:var(--green); font-size:12px; overflow-wrap:anywhere }
+#net-route { font:12px/1.7 var(--mono); margin-block:4px }
+#net-error { font-size:12px; color:#963e22 }
+#screen-rows .inspected { background:var(--tint) }

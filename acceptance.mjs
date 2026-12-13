@@ -18,6 +18,9 @@ export function validateMeasurement(measurement) {
       !Number.isFinite(measurement.toleranceDb) || measurement.toleranceDb < 0 || measurement.toleranceDb > 20) {
     throw new Error("请检查频率、增益下限和扫频容差");
   }
+  const limit=measurement.phaseToleranceDeg;
+  if (limit!==undefined && (!Number.isFinite(limit) || limit<0 || limit>180))
+    throw Error("相位容差须在 0° 到 180° 之间");
   if (measurement.sweep !== undefined && (!measurement.sweep || typeof measurement.sweep !== "object" ||
       Array.isArray(measurement.sweep) || Object.keys(measurement.sweep).some(key => !["startHz", "stopHz", "points","scale","pointsPerDecade"].includes(key)))) {
     throw new Error("扫频配置须包含起点、终点及采样点数");

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { readProject } from "./project-source.mjs";
 import { buildCircuit, simulate } from "./repro.mjs";
 import { verifyHandoff } from "./verify-handoff.mjs";
-import { compareSweeps, readSweep } from "./sweep-check.mjs";
+import { compareSweeps, readSweep, phaseHeader } from "./sweep-check.mjs";
 
 export async function exportMinimum(source, target) {
   const {minimum,source:origin} = await verifyHandoff(source, {audit:true});
@@ -19,11 +19,12 @@ export async function exportMinimum(source, target) {
   const original = await simulate(baseline,measurement,target,"original");
   const candidate = accepted.length ? buildCircuit(input.spec,target,"trial-1",accepted) : baseline;
   const current = accepted.length ? await simulate(candidate,measurement,target,"trial-1") : original;
-  if (!input.unchanged() || !compareSweeps(readSweep(source,"original"),readSweep(target,"original"),1e-8).passed) {
+  if (!input.unchanged() || !compareSweeps(readSweep(source,"original"),readSweep(target,"original"),1e-8,measurement.phaseToleranceDeg===undefined?undefined:1e-8).passed) {
     throw new Error("重建基线与原始工程不一致");
   }
   if (origin) copyFileSync(join(source,"source.cir"),join(target,"source.cir"));
   const report = {
+    ...(measurement.phaseToleranceDeg===undefined?{}:{waveformHeader:phaseHeader}),
     planSource:"exhaustive", source:origin ?? input.stamp, measurement, baseline, original, current,
     accepted, selected:candidate.project, finalPartCount:candidate.parts.length,
   };
