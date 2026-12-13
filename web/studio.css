@@ -409,3 +409,27 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
 @container (min-width:611px) and (max-width:680px) {
   #branch-options { grid-template-columns:repeat(4,1fr) }
 }
+
+/* Model proposal and the selected measurement share the same trace cursor. */
+#inference { display:grid; grid-template-columns:auto auto; align-items:center; justify-content:space-between; gap:10px; margin:14px 0; font-size:13px }
+#inference nav,.proposal,.trial-detail,#trial-choice { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.proposal { color:var(--muted); gap:12px }
+.proposal strong,#proposal-order { color:var(--ink); font:600 14px var(--mono) }
+#proposal-order { color:var(--rust) }
+#inference nav { gap:3px }
+#inference nav a,#inference button { padding:6px 10px; border-radius:7px; text-decoration:none; color:var(--ink) }
+#inference nav a[aria-current=page],#inference nav a:hover,#inference button:hover { background:var(--soft) }
+#inference nav a[aria-current=page],#inference #to-band { font-weight:600; color:var(--rust) }
+.trial-detail { grid-column:1/-1; padding:10px 14px; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:11px; font-size:14px }
+#trial-choice button { color:var(--rust); border:1px solid var(--line); font-weight:600; font-size:13px }
+#trial-choice .accepted { color:var(--green) }
+#trial-choice button[aria-pressed=true] { color:#fff; border-color:transparent; background:var(--rust) }
+#trial-choice .accepted[aria-pressed=true] { background:var(--green) }
+#trial-finding { font-variant-numeric:tabular-nums }
+@media(max-width:1130px) {
+  #inference { grid-template-columns:1fr }
+  #inference nav,.proposal,.trial-detail { gap:6px }
+  #inference nav a,#inference button { padding:6px }
+}
+#second-opinion { grid-column:1/-1; color:var(--muted); font-size:14px; overflow-wrap:anywhere }
+#inference #review-deep { color:var(--green); background:#e7f1ea; font-weight:600 }

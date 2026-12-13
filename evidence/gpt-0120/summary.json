@@ -1,0 +1,234 @@
+{
+  "version": "0.12.0",
+  "liveCalls": 0,
+  "promptSha256": "277a4386b6feeae10d60b47a3250819342c0f251fe318f69411f64b66d4f0465",
+  "replay": [
+    {
+      "mode": "historical-replay",
+      "identity": {
+        "vendor": "OpenAI",
+        "model": "gpt-6.2-sol",
+        "host": "codex-cli 0.158.0"
+      },
+      "replySha256": "e945a1004e1651317a57f9080c6fc16f17600c8ae9d994a03dde886298113fa1",
+      "historicalBuild": "bb0ba32daec98039e6849dec58259d9798e31be78d4ddf9767fed1a825aef93f",
+      "buildSha256": "3980c5f6732f8b247fc26a60402415b0aecfcf18cebd8d551ea659c3e8b2503d",
+      "passed": true,
+      "results": [
+        {
+          "label": "A",
+          "id": "mixed-branches",
+          "order": [
+            "R2",
+            "R3"
+          ],
+          "decision": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "expected": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "B",
+          "id": "band-drift",
+          "order": [
+            "R2"
+          ],
+          "decision": [
+            "R2:rejected"
+          ],
+          "expected": [
+            "R2:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "C",
+          "id": "lost-measurement",
+          "order": [
+            "R1"
+          ],
+          "decision": [
+            "R1:protected"
+          ],
+          "expected": [
+            "R1:protected"
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "sourceSha256": "ab65da7c41f4d28ef6c25dd3d3c575127f4690acbca2fb50b699cc1b96df1105",
+  "project": "trial-1/trial-1.eprj3",
+  "baseline": {
+    "db": -10.011571403996907,
+    "failed": true,
+    "passives": 16
+  },
+  "handoff": {
+    "db": -10.005511919728116,
+    "failed": true,
+    "passives": 11
+  },
+  "verified": true,
+  "checks": [
+    {
+      "id": "primary",
+      "label": "主验收频点",
+      "kind": "gain",
+      "hz": 1000,
+      "minDb": -9,
+      "db": -10.005511919728116,
+      "status": "fail"
+    },
+    {
+      "id": "lower",
+      "kind": "gain",
+      "label": "低频抑制",
+      "hz": 10,
+      "maxDb": -7,
+      "db": -8.246813025746295,
+      "status": "pass"
+    },
+    {
+      "id": "center",
+      "kind": "gain",
+      "label": "通带增益",
+      "hz": 100,
+      "minDb": -3,
+      "db": -2.4821200178389478,
+      "status": "pass"
+    },
+    {
+      "id": "upper",
+      "kind": "gain",
+      "label": "高频抑制",
+      "hz": 10000,
+      "maxDb": -45,
+      "db": -49.31073226565418,
+      "status": "pass"
+    }
+  ],
+  "sweep": {
+    "maxDeviationDb": 0.04390685545592632,
+    "atHz": 1,
+    "samples": 301,
+    "toleranceDb": 0.1,
+    "passed": true,
+    "phase": {
+      "delta": 0.09662566601843992,
+      "hz": 17.78279410038915,
+      "limit": 0.2,
+      "passed": true
+    },
+    "gainPassed": true
+  },
+  "branches": [
+    {
+      "ref": "R11",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R12",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R21",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R22",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    },
+    {
+      "ref": "R31",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R32",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    },
+    {
+      "ref": "R41",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R42",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    }
+  ],
+  "counter": {
+    "removed": [
+      "R11",
+      "R12",
+      "R21",
+      "R31",
+      "R41",
+      "R42"
+    ],
+    "feasible": false,
+    "db": -9.684184895812733,
+    "maxDeviationDb": 2.0376693329411744,
+    "phase": {
+      "delta": 3.4145342479596366,
+      "hz": 17.78279410038915,
+      "limit": 0.2,
+      "passed": false
+    },
+    "atHz": 1,
+    "changed": [
+      "lower"
+    ],
+    "checks": [
+      {
+        "id": "primary",
+        "status": "fail",
+        "db": -9.684184895812733
+      },
+      {
+        "id": "lower",
+        "status": "fail",
+        "db": -6.502975765256118
+      },
+      {
+        "id": "center",
+        "status": "pass",
+        "db": -1.438034128550572
+      },
+      {
+        "id": "upper",
+        "status": "pass",
+        "db": -49.29761801830939
+      }
+    ]
+  },
+  "secondary": {
+    "total": 256,
+    "feasible": 32,
+    "minimumParts": 10
+  },
+  "total": 256,
+  "feasible": 32,
+  "batches": 16
+}

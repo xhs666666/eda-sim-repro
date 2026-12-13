@@ -4,31 +4,29 @@
 
 拟报 **AI Agent 赛道 · AI 辅助电路仿真**。#嘉立创EDA AI生态热身赛
 
-## 0.11.0 支路分析与独立复验
+## 0.12.0 复现一次真实的超限
 
-试删一只电阻后，原来的超差可能还在，却引入了另一个超差。工作台让接收方看到删前删后哪项判定改变，并提供可编辑的嘉立创工程和独立复验命令。
+1 kHz 增益低于 −18 dB。GPT 建议先试 R2，再试 R3。程序重新求解后，发现删掉 R2 不改变 201 点曲线，继续删 R3 却让增益升到 −16.0722 dB，原问题随之消失。交付版只删除 R2。
 
-在 Node.js 22 或以上环境的源码根目录运行以下命令。首次安装需要网络或完整依赖缓存。复验无需模型账号或嘉立创客户端。
+**快速验证**　需要 Node.js 22 及以上版本。首次安装需要网络或完整依赖缓存。
 
 ```sh
 npm ci --ignore-scripts
 npm run assess
+npm run studio
 ```
 
-成功时终端显示两份历史提议各通过 3/3 案例、两组策略对照及本次复验目录。打开该目录的 `summary.json`，或查看[本版实测摘要](evidence/search-0110/summary.json)。`compact/trial-1/trial-1.eprj3` 是 11 件版，请保留旁边的 sch 目录。
+打开[案例 A](http://127.0.0.1:4317/?case=gpt-A&view=demo)，点 R3 查看拒绝依据，再点「导入四级带通 → 运行本机复验」。Mac 可直接运行 [Start-Demo.command](Start-Demo.command)，使用 4328 端口。操作顺序见[录屏操作单](reports/record-0120-20261213.md)。
 
-| 核验目标 | 可检查的结果 | 复验入口 |
+| 验证对象 | 结果与边界 | 复核入口 |
 | --- | --- | --- |
-| 缩小交接工程 | 四级带通从 16 件减到 13 件，再到 11 件。1 kHz 仍超差，另三项仍通过 | [原始输入](examples/native-rc/bandpass.cir) · [13 件证据](evidence/search-0110/series.zip) · [11 件证据](evidence/search-0110/compact.zip) |
-| 防止引入新故障 | 从 11 件版再删 R42，10 Hz 增益从 −8.2468 升至 −6.5030 dB，超过 −7 dB 上限 | `summary.json` 中的 `counter` 和 `checks` |
-| 检查模型建议的效果 | 三级低通首次找到 10 件方案，单支路排序用 11 组，两种岭回归各用 9 组。四级带通三者都在第 9 组找到 11 件方案 | `secondary.comparison` 和 `comparison`，逐轮记录见 `search.models` |
-| 核对大模型兼容记录 | 同一提示词、两个历史回答、每家三例。当前版本重建工程并核验结果，`liveCalls` 为 0 | [0.3.0 原始回答](evidence/model-benchmark) · [验收表](验收表.md) |
+| GPT 提议 | 回放 0.3.0 的三道固定题。当前代码重建工程、复算并验证交接，3/3 通过。未发起实时请求 | [原始答复](evidence/model-benchmark/gpt/reply.json) · [本版摘要](evidence/gpt-0120/summary.json) |
+| DeepSeek 复核 | 设置 `DEEPSEEK_API_KEY` 后启动工作台。点「DeepSeek 复核」并确认，向官方接口发送当前固定题一次。显示本次顺序与 GPT 历史顺序，分别记录原文。提示词格式不同 | `node --test gpt-archive.test.mjs` 验证模拟接口。真实服务需另行验证 |
+| GPT 与 DeepSeek 同轮提议 | 两组凭据齐全后，在「三级 RC · 双路决策」手动运行。缺少配置时只允许双规则复验。该模式最多 32 次请求，可能产生费用 | [双模型调用](#双模型调用) |
+| 工程精简 | 四级带通逐次试删从 16 件减为 13 件。另行枚举 256 组得到唯一 11 件版，32 组合格。三级低通最少 10 件 | [四级网表](examples/native-rc/bandpass.cir) · `npm run assess` |
+| 反例 | 再删 R42，10 Hz 从 −8.2468 变为 −6.5030 dB，超过 −7 dB 上限 | 11 件版「支路分析」 |
 
-**如何查看**　运行 `npm run studio`，在「设置 → 本地工程」载入四级带通示例，运行本机复验，点「支路分析」。也可以执行 `npm run demo` 后直接打开 `runs/RC-0110-demo.html` 或访问[支路分析回放](http://127.0.0.1:4317/analysis-demo.html)。回放使用固定证据，不发起网络请求。点支路只预览相对当前版本的一处变更，下载工程仍对应上方选中的版本。
-
-**模型和验收各自负责什么**　两种本机岭回归用单支路仿真结果学习组合风险，根据每轮反馈更新提议。简单排序与回归的上限均为每条旁路单删一次，再联合试删最多三组。相同组合在本次组合审计中共用仿真结果。首次命中由事后全组合核对确定。最终交付仍逐一核对全部组合，按最少件数和容差占用选工程。这里的组数不等于求解器调用次数或运行时间。厂商模型能力另用内置样板验证，本次未重新请求在线模型。
-
-[模拟评审和复验记录](reports/review-0110-20261213.md) · [录屏步骤](reports/demo-0100-20261213.md)
+当前工作台的模型入口仅面向 GPT 和 DeepSeek。导入本地网表时使用电路求解和组合枚举，不向模型发送本地文件。0.11.0 的策略对照及旧版兼容性材料仅作历史记录。程序导出并回读嘉立创文件，波形由独立 ngspice 计算。暂未完成本版嘉立创原生仿真页验证。
 
 ## 快速复现
 
@@ -149,7 +147,7 @@ node verify-handoff.mjs runs/dual-demo --audit
 
 ### 双模型调用
 
-启动前通过环境变量提供两组支持 JSON 输出的 Chat Completions 配置。每组需要完整 HTTPS 接口地址、模型名称和密钥。A 组为 `REPRO_A_URL`、`REPRO_A_MODEL`、`REPRO_A_KEY`，B 组为 `REPRO_B_URL`、`REPRO_B_MODEL`、`REPRO_B_KEY`。使用两个不同模型名。请勿将密钥写进仓库或证据包。
+默认使用 OpenAI 的 `gpt-5-mini` 和 DeepSeek 的 `deepseek-flash`，分别读取 `OPENAI_API_KEY`、`DEEPSEEK_API_KEY`。需要调整时，A 组用 `REPRO_A_URL`、`REPRO_A_MODEL`、`REPRO_A_KEY` 指定 GPT，B 组用对应 B 变量指定 DeepSeek。自定义 HTTPS 地址必须显式提供对应密钥。单题 DeepSeek 复核始终走官方接口。请勿将密钥写进仓库或证据包。
 
 在工作台点「调用两个模型并复算」并确认，或执行 `node decision-080/cli.mjs live runs/dual-live`。只发送固定样板、判据、可选位号和历轮仿真反馈。最多 8 轮，每个模型每轮最多两次请求，可能产生费用。报告保存模型名、提议及理由。无效提议重试一次。结果中 `degraded` 表示有提议缺失，`incomplete` 表示无法继续决策，此时决策命令返回退出码 2。复验重放已有提议，无需联网，无法据此证明模型身份。在线适配使用模拟响应测试，随附数据均为本机规则结果。
 
@@ -332,21 +330,12 @@ node verify-handoff.mjs evidence/ladder-comparison/ladder-sense/adaptive
 
 ## 0.3.0 单级案例模型验证
 
-发布材料中使用同一份提示词和结构约束。OpenAI `gpt-6.2-sol` 经 Codex CLI 0.158.0，阿里云通义千问 `qwen2.5:7b` 经 Ollama 0.17.7 实测。案例 A 接受 R2、拒绝 R3，案例 B 因全段扫频变化拒绝 R2，案例 C 保护 R1。规则只依据实际复算或电气通路，模型理由单独留档。通义千问在案例 A 的文字理由与数组顺序有一处矛盾，程序按结构化顺序执行。更多记录见 [同组模型验证](evidence/model-benchmark)。
+0.3.0 保存了 GPT 的三例原始提议。使用以下命令重新仿真，不需要模型账号。
 
 ```sh
 mkdir -p runs
-node contest-bench.mjs prompt > runs/bench-prompt.txt
-codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
-  --output-schema bench.schema.json -o runs/openai-reply.json - < runs/bench-prompt.txt
-node contest-bench.mjs run runs/openai-reply.json runs/openai-check
-
-# 已有本地 qwen2.5:7b，且 Ollama 在 127.0.0.1:11434 运行
-node contest-bench.mjs ollama runs/bench-prompt.txt runs/qwen-inference
-node contest-bench.mjs run runs/qwen-inference/reply.json runs/qwen-check
+node contest-bench.mjs run evidence/model-benchmark/gpt/reply.json runs/gpt-check
 ```
-
-可用随附的原始回复跳过推理，向相同入口传入回复文件重跑三个案例。
 
 ## 单个模型案例的复现
 

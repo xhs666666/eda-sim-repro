@@ -62,7 +62,7 @@ export function networkFor(report) {
   if(report.minimum?.refs.length && report.measurement?.phaseToleranceDeg!==undefined) {
     if(report.minimum.refs.length!==removable.size || report.minimum.refs.some(ref=>!removable.has(ref)))
       throw Error("候选集合与工程不一致");
-    net.analysis=analyze(report.minimum,report.accepted);
+    net.analysis=analyze(report.minimum,report.accepted,false);
   }
   return net;
 }

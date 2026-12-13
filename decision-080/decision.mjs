@@ -24,7 +24,27 @@ export function offline() {
 }
 
 // Two independently configured Chat Completions endpoints. Only the fixed exercise is sent.
-export function live(env=process.env, send=fetch) {
+export function providerConfig(env=process.env) {
+  const slots=[
+    ["A","OPENAI_API_KEY","https://api.openai.com/v1/chat/completions","gpt-5-mini",/^gpt-[a-z0-9.-]+$/i],
+    ["B","DEEPSEEK_API_KEY","https://api.deepseek.com/chat/completions","deepseek-flash",/^deepseek-[a-z0-9.-]+$/i],
+  ];
+  const config={};
+  for(const [slot,key,official,model,pattern] of slots) {
+    const prefix="REPRO_"+slot+"_";
+    const url=env[prefix+"URL"]?.trim()||official;
+    const name=env[prefix+"MODEL"]?.trim()||model;
+    if(!pattern.test(name)) throw Error(slot==="A"?"A 仅接受 GPT 模型":"B 仅接受 DeepSeek 模型");
+    // Never forward a provider's default key to a separately configured proxy.
+    config[prefix+"KEY"]=env[prefix+"KEY"]?.trim() || (url===official?env[key]?.trim():undefined);
+    config[prefix+"MODEL"]=name;
+    config[prefix+"URL"]=url;
+  }
+  return config;
+}
+
+export function live(settings=process.env, send=fetch) {
+  const env=providerConfig(settings);
   const secrets=[env.REPRO_A_KEY,env.REPRO_B_KEY].filter(Boolean);
   const sensitive=value=>secrets.some(key=>value.includes(key));
   const models=['A','B'].map(slot=>{
@@ -39,10 +59,12 @@ export function live(env=process.env, send=fetch) {
         (retry?'上次回答格式或位号无效，请重新选择。':'');
       const response=await send(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
         headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({model:name,messages:[{role:'system',content:prompt},
+        body:JSON.stringify({model:name,...(slot==="B"?{thinking:{type:"disabled"}}:{}),messages:[{role:'system',content:prompt},
           {role:'user',content:recordJSON(state)}],response_format:{type:'json_object'}})});
       if(!response.ok) throw Error('HTTP '+response.status);
-      const value=(await response.json()).choices?.[0]?.message?.content;
+      const payload=await response.json();
+      if(payload.model && !(slot==="A"?/^gpt-/i:/^deepseek-/i).test(payload.model)) throw Error("Unexpected model family");
+      const value=payload.choices?.[0]?.message?.content;
       if(typeof value!=='string'||value.length>2000||sensitive(value)) throw Error('Invalid reply');
       const reply=JSON.parse(value);
       if(typeof reply?.reason==='string' && sensitive(reply.reason)) throw Error('Invalid reply');

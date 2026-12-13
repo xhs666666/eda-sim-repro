@@ -34,7 +34,8 @@ test("a gain-only near miss is rejected by both trial and independent phase enum
   await assert.rejects(verifyHandoff(dir),/相位|曲线|复算/);
   writeFileSync(wave,original);
   const changed=structuredClone(r);
-  changed.minimum.strategy.models[1].rounds[0].score=0;
+  assert.equal(changed.minimum.strategy,undefined);
+  changed.minimum.feasible++;
   writeFileSync(join(dir,"result.json"),JSON.stringify(changed));
   await assert.rejects(verifyHandoff(dir),/最小规模记录/);
   r.steps[1].phase.delta=0;

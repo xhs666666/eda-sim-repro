@@ -10,6 +10,7 @@ const schema = name => fileURLToPath(new URL(name, import.meta.url));
 
 async function ask(prompt, dir, prefix, outputSchema) {
   const name = process.env.REPRO_CODEX_MODEL || "gpt-6.2-sol";
+  if(!/^gpt-[a-z0-9.-]+$/i.test(name)) throw Error("单模型入口仅接受 GPT");
   const reply = join(dir, prefix + "-reply.json");
   await writeFile(join(dir, prefix + "-input.txt"), prompt + "\n");
   const cwd = await mkdtemp(join(tmpdir(), "jlc-repro-model-"));

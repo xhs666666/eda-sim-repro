@@ -64,7 +64,7 @@ test('network adapters use separate credentials, share identical input and allow
   for(const slot of ['A','B']) {
     env['REPRO_'+slot+'_URL']='https://'+slot+'.invalid/chat/completions';
     env['REPRO_'+slot+'_KEY']='secret-'+slot;
-    env['REPRO_'+slot+'_MODEL']='model-'+slot;
+    env['REPRO_'+slot+'_MODEL']=(slot==='A'?'gpt-':'deepseek-')+slot;
   }
   const providers=live(env,async(url,options)=>{
     const body=JSON.parse(options.body);
@@ -136,12 +136,31 @@ test('shared-state comparison separates repeated, unselected, stopped and failed
 });
 
 test('escaped credentials from either endpoint never become proposal reasons',async()=>{
-  const env={REPRO_A_URL:'https://a.invalid',REPRO_A_MODEL:'alpha',REPRO_A_KEY:'key-1',
-    REPRO_B_URL:'https://b.invalid',REPRO_B_MODEL:'beta',REPRO_B_KEY:'key-2'};
+  const env={REPRO_A_URL:'https://a.invalid',REPRO_A_MODEL:'gpt-alpha',REPRO_A_KEY:'key-1',
+    REPRO_B_URL:'https://b.invalid',REPRO_B_MODEL:'deepseek-beta',REPRO_B_KEY:'key-2'};
   const reviewers=live(env,async()=>({ok:true,json:async()=>({
     choices:[{message:{content:'{"ref":null,"reason":"key-\\u0032"}'}}]
   })}));
   const r=await decide(reviewers);
   assert.equal(r.stop,'incomplete');
   assert.ok(!JSON.stringify(r).includes('key-2'));
+});
+
+test("GPT and DeepSeek use separate official defaults and reject unexpected routes or model families",async()=>{
+  const env={OPENAI_API_KEY:"fake-openai",DEEPSEEK_API_KEY:"fake-deepseek"};
+  const calls=[];
+  const agents=live(env,async(url,opts)=>{
+    const body=JSON.parse(opts.body);
+    calls.push([url.href,opts.headers.authorization,body.model,body.thinking]);
+    return {ok:true,json:async()=>({model:body.model,choices:[{message:{content:JSON.stringify(choice(null))}}]})};
+  });
+  assert.equal((await decide(agents)).degraded,false);
+  assert.deepEqual(calls,[
+    ["https://api.openai.com/v1/chat/completions","Bearer fake-openai","gpt-5-mini",undefined],
+    ["https://api.deepseek.com/chat/completions","Bearer fake-deepseek","deepseek-flash",{type:"disabled"}]
+  ]);
+  for(const patch of [{REPRO_A_MODEL:"other"},{REPRO_B_MODEL:"gpt-5"},{REPRO_B_URL:"https://other.invalid"},{OPENAI_API_KEY:""}])
+    assert.throws(()=>live({...env,...patch}));
+  const wrong=live(env,async()=>({ok:true,json:async()=>({model:"other",choices:[{message:{content:JSON.stringify(choice(null))}}]})}));
+  assert.equal((await decide(wrong)).stop,"incomplete");
 });

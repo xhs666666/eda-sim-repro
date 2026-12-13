@@ -448,7 +448,7 @@ async function checkProviders() {
   try {
     const response=await fetch("/api/dual-status");
     dualConfigured=response.ok && (await response.json()).configured===true;
-    assign("dual-status",dualConfigured?"双模型已配置 · 查看发送范围":"双模型未就绪 · 查看配置");
+    assign("dual-status",dualConfigured?"GPT 与 DeepSeek 已配置 · 查看发送范围":"GPT 与 DeepSeek 未就绪 · 查看配置");
   } catch {
     assign("dual-status","无法检查模型配置");
   }
@@ -645,7 +645,8 @@ async function selectStep(step, requestedMode=viewMode) {
       ?report.original.checks[0]:report.measurement;
     picture = { original, trial, difference, phaseDiff, phase, step, response:step?.response??report.original.response,
       cutoff:check.minDb, frequency:check.hz, sweep };
-    document.querySelectorAll(".trace-row, .turn-options button").forEach(row =>
+    explainTrial(step);
+    document.querySelectorAll(".trace-row, .turn-options button, #trial-choice button").forEach(row =>
       row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
     node("jump-secondary").hidden = report.format!=="decision-080";
     assign("jump-test",report.format==="decision-080"?"1 kHz":"验收频点");
@@ -815,6 +816,10 @@ function renderAnalysis() {
   });
   explainBranch(branches[order[0]].ref);
   const rows=[];
+  if(!search) {
+    assign("budget-note","逐一仿真 "+total+" 种支路组合，"+feasible+" 种满足全部复现条件。");
+    node("model-list").replaceChildren();
+  } else {
   assign("budget-note",(archive?"归档数据逐轮回放":"本机逐轮仿真")+" · 每种策略先看 "+search.singles+
     " 个单删结果，再提议最多 3 组。共查验 "+search.unique+" 种不同组合。完整核验仍覆盖 "+total+" 种。");
   node("model-list").replaceChildren(...search.models.map(model=>{
@@ -837,6 +842,7 @@ function renderAnalysis() {
     }
     return block;
   }));
+  }
   node("rounds").open=false;node("rounds").hidden=!rows.length;
   node("round-data").replaceChildren(...rows);
   const record={mode:archive?"replay":"local",measurement:active.measurement,selected:active.accepted,
@@ -1076,9 +1082,68 @@ function activeReport(data) {
     finalPartCount:data.handoff.parts.length, steps};
 }
 
+let canReview=false;
+const hasPlan=model=>["recorded","deepseek-live"].includes(model?.mode);
+function updateReview() {
+  node("review-deep").hidden=!canReview || active?.model?.mode!=="recorded";
+}
+node("review-deep").addEventListener("click",async()=>{
+  if(!canReview || localButton.disabled || active?.model?.mode!=="recorded" ||
+    !confirm("将向 DeepSeek 官方接口发送当前内置案例的元件、测量条件和问题，调用一次，可能产生费用。继续吗？")) return;
+  const label=active.model.label;
+  localButton.disabled=node("parameters").disabled=node("review-deep").disabled=true;
+  node("second-opinion").hidden=false;
+  assign("second-opinion","正在请求 DeepSeek，随后重新仿真…");
+  try {
+    const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({caseId:"gpt-"+label,strategy:"deepseek"})});
+    const data=await response.json();
+    if(!response.ok) throw Error(data.error);
+    active=data;
+    renderReport();
+  } catch(error) {assign("second-opinion",error.message+" 当前仍显示 GPT 历史方案。")}
+  finally {localButton.disabled=node("parameters").disabled=node("review-deep").disabled=false}
+});
+function renderProposal(model) {
+  const enabled=hasPlan(model);
+  node("inference").hidden=!enabled;
+  if(!enabled) return;
+  updateReview();
+  const live=model.mode==="deepseek-live";
+  assign("proposal-model",live?"DeepSeek":"GPT · 0.3.0");
+  assign("proposal-source",live?"本次提议 · 本机重新仿真":"历史提议 · 本机重新仿真");
+  node("second-opinion").hidden=!live;
+  if(live) assign("second-opinion","GPT 历史顺序 "+active.historical.order.join(" → ")+"。DeepSeek 本次理由  "+model.reason);
+  assign("proposal-order",model.order.join(" → "));
+  node("proposal-raw").href=artifact(active.id,"model-reply.json");
+  for(const letter of ["A","B","C"])
+    node("sample-"+letter).setAttribute("aria-current",letter===model.label?"page":"false");
+  node("trial-choice").replaceChildren(...active.steps.map(step=>{
+    const button=document.createElement("button");
+    button.type="button";
+    button.dataset.ref=step.ref;
+    button.textContent=step.ref+" · "+labels[step.decision];
+    button.className=step.decision;
+    button.addEventListener("click",()=>selectStep(step,model.label==="B"?"delta":"gain"));
+    return button;
+  }));
+  assign("trial-finding","正在核对波形…");
+}
+function explainTrial(step) {
+  if(!hasPlan(active.model)) return;
+  const point=hz(active.measurement.hz);
+  const sweep=step?.sweep;
+  const detail=!step?"原始工程 · "+point+" 增益 "+db(active.original.db,4)
+    : !sweep?"主路保护生效，未断开 "+step.ref+"，未生成候选波形"
+    : active.model.label==="B"?point+" 仅差 "+db(Math.abs(step.db-active.original.db),4)+"，但 "+hz(sweep.atHz)+" 相差 "+db(sweep.maxDeviationDb,4)+"，超过 "+db(sweep.toleranceDb,2)
+    : step.decision==="accepted"?sweep.samples+" 点最大偏差 "+db(sweep.maxDeviationDb,4)+"，原超限保留"
+    : point+" 增益从 "+db(active.original.db,4)+" 变为 "+db(step.db,4)+"，原超限消失";
+  assign("trial-finding",detail);
+}
 function renderReport(preferredMode) {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
   versionSummary();
+  renderProposal(model);
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
   assign("report-title", (archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : ""));
@@ -1088,7 +1153,7 @@ function renderReport(preferredMode) {
   const isFilter = active.format === "active-070";
   assign("trace-note","选择记录查看波形");
   assign("trace-heading", planSource==="exhaustive"?"组合复验":isFilter ? "独立删减组合" : "试删记录");
-  const origin = archive ? (pair?(original.response?"高通 × 1 · 低通 × 3":"三级 RC 离线对照"):dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
+  const origin = model?.mode==="deepseek-live"?"DeepSeek 本次提议 "+model.label : model?.mode==="recorded"?"GPT 历史提议 "+model.label : archive ? (pair?(original.response?"高通 × 1 · 低通 × 3":"三级 RC 离线对照"):dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
@@ -1125,7 +1190,7 @@ function renderReport(preferredMode) {
   if (dual) showProposals(active);
   if (model) {
     assign("model-name", model.name + " · 查看模型提议");
-    assign("model-reason", "模型原话：" + model.reason);
+    assign("model-reason", (model.mode==="recorded"?"GPT 历史原话  ":"模型原话：") + model.reason);
     node("model-input").href = artifact(id, "model-input.txt");
     node("model-output").href = artifact(id, "model-reply.json");
   }
@@ -1180,7 +1245,8 @@ function renderReport(preferredMode) {
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
   renderAnalysis();
-  selectStep(retainedStep());
+  const recorded=hasPlan(model);
+  selectStep(recorded?steps[0]:retainedStep(),recorded && model.label==="B"?"delta":viewMode);
 }
 
 let upload,reading=false,revision=0,sourceMode="sample";
@@ -1274,6 +1340,15 @@ async function loadExample(example) {
   finally {if(ticket===revision) reading=false}
 }
 node("try-net").addEventListener("click",()=>loadExample("phase-guard"));
+node("to-band").addEventListener("click",async()=>{
+  if(localButton.disabled || reading || archive) return;
+  setPresentation(false);
+  showSettings(true);
+  form.elements.source.value="import";
+  switchSource();
+  await loadExample("bandpass");
+  if(upload) node("net-summary").scrollIntoView({block:"nearest"});
+});
 node("try-band").addEventListener("click",()=>loadExample("bandpass"));
 node("try-three").addEventListener("click",()=>loadExample("three-stage"));
 for(const type of ["dragover","dragleave","drop"]) node("drop-net").addEventListener(type,event=>{
@@ -1284,6 +1359,7 @@ for(const type of ["dragover","dragleave","drop"]) node("drop-net").addEventList
 
 function switchSource() {
   const imported = form.elements.source.value === "import";
+  const recorded=!imported && /^gpt-[ABC]$/.test(form.elements.caseId.value);
   const filter = !imported && form.elements.caseId.value === "active-070";
   const dual = !imported && form.elements.caseId.value === "decision-080";
   node("decision-settings").hidden = node("dual-control").hidden = !dual;
@@ -1294,16 +1370,16 @@ function switchSource() {
   node("phase-settings").hidden=node("phase-settings").disabled=!imported;
   form.elements.project.disabled = !imported || !!upload;
   node("path-field").hidden=!!upload;
-  node("model-control").hidden = imported || filter || dual;
+  node("model-control").hidden = imported || filter || dual || recorded;
   node("active-settings").hidden = !filter;
-  node("passive-settings").hidden = node("passive-settings").disabled = filter || dual;
-  localButton.textContent = dual ? "运行双规则复验" : filter ? "复算并回放运放波形" : "运行本机复验";
+  node("passive-settings").hidden = node("passive-settings").disabled = filter || dual || recorded;
+  localButton.textContent = recorded ? "用原始提议重新仿真" : dual ? "运行双规则复验" : filter ? "复算并回放运放波形" : "运行本机复验";
   replayButton.hidden = node("replay-hint").hidden = imported ||
     !["ladder-sense","ladder-loads","ladder-criteria"].includes(form.elements.caseId.value);
   node("project-control").hidden = !imported;
   form.elements.project.required = imported && !upload;
-  localButton.classList.toggle("primary", imported || filter || dual);
-  localButton.classList.toggle("secondary", !imported && !filter && !dual);
+  localButton.classList.toggle("primary", imported || filter || dual || recorded);
+  localButton.classList.toggle("secondary", !imported && !filter && !dual && !recorded);
 }
 
 form.addEventListener("change", event => {
@@ -1325,11 +1401,12 @@ form.addEventListener("submit", async event => {
   const submittedWithSettings=!node("rail").hidden;
   const fields = Object.fromEntries(new FormData(form));
   const imported=fields.source==="import";
+  const recorded=!imported && /^gpt-[ABC]$/.test(fields.caseId);
   const filter = fields.source === "sample" && fields.caseId === "active-070";
   const dual = fields.source === "sample" && fields.caseId === "decision-080";
   const useDual = dual && event.submitter === dualButton;
   if (useDual && !dualConfigured) return;
-  if (useDual && !confirm("将向两个已配置的模型发送固定三级 RC 样板和仿真反馈，最多 32 次请求，可能产生费用。确认继续？")) return;
+  if (useDual && !confirm("将向 GPT 和 DeepSeek发送固定三级 RC 样板和仿真反馈，最多 32 次请求，可能产生费用。确认继续？")) return;
   const useModel = event.submitter === modelButton;
   const replay = event.submitter === replayButton;
   if ((useModel || replay) && fields.order?.trim()) {
@@ -1349,7 +1426,7 @@ form.addEventListener("submit", async event => {
     }
     const response = await fetch("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(dual ? {caseId:fields.caseId,strategy:useDual?"dual-model":undefined} : filter ? {caseId:fields.caseId} : {
+      body: JSON.stringify(dual ? {caseId:fields.caseId,strategy:useDual?"dual-model":undefined} : filter || recorded ? {caseId:fields.caseId} : {
         caseId: fields.source === "sample" ? fields.caseId : undefined, project: fields.source === "import" ? fields.project : undefined,
         upload:imported ? upload : undefined,phaseToleranceDeg:imported?Number(fields.phaseLimit):undefined,
         strategy:imported ? (fields.screen && !fields.order?.trim()?"sensitivity":undefined) : useModel ? "model" : replay ? "replay" : undefined, audit: replay || Boolean(fields.audit),
@@ -1383,7 +1460,7 @@ form.addEventListener("submit", async event => {
     notice(filter ? "原版理想跟随器在 1 kHz 为 " + db(data.combinations[0].ideal.db,3) +
       "。图中曲线来自 OPAx333 归档，原版有 " + data.combinations[0].warnings.length +
       " 条收敛告警。候选仅供复现排查，详见完整证据。" : "");
-    status(replay ? "历史回放完成，本次没有请求模型。" : useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
+    status(recorded ? "已重新仿真并复核交接工程，本轮未调用模型。" : replay ? "历史回放完成，本次没有请求模型。" : useModel && !data.model && !data.modelTurns && !data.original.failed ? "基线已达标，本次未调用模型。" : "复验完成。");
   } catch (error) {
     status(error.message, true);
     notice(active ? "本轮复验失败：" + error.message + "。当前显示的是上一次结果。" : "");
@@ -1440,6 +1517,7 @@ if(archive) {
   }
 } else {
   checkProviders();
+  fetch("/api/deepseek-status").then(r=>r.ok?r.json():{}).then(s=>{canReview=s.configured===true;updateReview()}).catch(()=>{});
   switchSource();
   form.requestSubmit(localButton);
 }

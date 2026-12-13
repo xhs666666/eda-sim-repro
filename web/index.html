@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.11.0</small>
+      <strong>仿真复现工作台</strong><small>v0.12.0</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -39,6 +39,9 @@
           <label class="field" id="sample-control">验收案例
             <select name="caseId">
               <option value="decision-080">三级 RC · 双路决策</option>
+              <option value="gpt-A">GPT A · 可删与必留</option>
+              <option value="gpt-B">GPT B · 扫频超差</option>
+              <option value="gpt-C">GPT C · 主路保护</option>
               <option value="mixed-branches">可删旁路与必要负载</option>
               <option value="active-070">有源低通 · OPA333</option>
               <option value="ladder-criteria" data-min-db="-25">多指标复现 · 同一失败与新超差</option>
@@ -125,10 +128,10 @@
         </fieldset>
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
         <div id="dual-control" class="model-control" hidden>
-          <button class="button secondary" id="run-dual" type="submit">调用两个模型并复算</button>
+          <button class="button secondary" id="run-dual" type="submit">调用 GPT 和 DeepSeek</button>
           <details class="setup">
             <summary id="dual-status">检查双模型配置</summary>
-            <p>启动前设置 REPRO_A_URL、REPRO_A_MODEL 和 REPRO_A_KEY，第二组将 A 换为 B。两组需使用不同模型和 HTTPS Chat Completions 地址。</p>
+            <p>启动前配置 OPENAI_API_KEY 和 DEEPSEEK_API_KEY。密钥仅由本机服务读取。</p>
             <p>只发送固定样板、验收条件和试删反馈。每次运行最多请求 32 次，可能产生费用。</p>
           </details>
         </div>
@@ -176,6 +179,26 @@
         </dl>
       </section>
 
+      <section id="inference" aria-label="模型提议与本次复验" hidden>
+        <div class="proposal">
+          <strong id="proposal-model">GPT · 0.3.0</strong>
+          <span id="proposal-order"></span>
+          <span id="proposal-source">历史提议 · 本机重新仿真</span>
+          <a id="proposal-raw" target="_blank" rel="noopener">原始回复 ↗</a>
+        </div>
+        <nav aria-label="切换复验案例">
+          <a id="sample-A" href="/?case=gpt-A&amp;view=demo">A 可删与必留</a>
+          <a id="sample-B" href="/?case=gpt-B&amp;view=demo">B 扫频超差</a>
+          <a id="sample-C" href="/?case=gpt-C&amp;view=demo">C 主路保护</a>
+          <button type="button" id="review-deep" hidden>DeepSeek 复核</button>
+          <button type="button" id="to-band">导入四级带通 →</button>
+        </nav>
+        <div class="trial-detail">
+          <span id="trial-choice"></span>
+          <span id="trial-finding" aria-live="polite"></span>
+        </div>
+        <p id="second-opinion" role="status" hidden></p>
+      </section>
       <nav id="views" aria-label="查看复验结果" hidden>
         <button type="button" id="show-work" aria-pressed="true">电路与扫频</button>
         <button type="button" id="show-reason" aria-pressed="false">支路分析</button>
@@ -201,7 +224,7 @@
           </article>
         </div>
         <div class="search-box">
-          <header><h2>同预算策略对照</h2><a id="search-json" download="branch-analysis.json">下载分析记录 ↓</a></header>
+          <header><h2>组合核验</h2><a id="search-json" download="branch-analysis.json">下载分析记录 ↓</a></header>
           <p class="caption" id="budget-note"></p>
           <div id="model-list"></div>
           <details id="rounds">

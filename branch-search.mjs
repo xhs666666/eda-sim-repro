@@ -93,17 +93,20 @@ export function* search(refs,m) {
 }
 
 // Replay a historical audit in exactly the same reveal order as a new run.
-export function analyze(minimum,accepted) {
+export function analyze(minimum,accepted,recompute=true) {
   const {refs,measurement:m,subsets,total,feasible}=minimum;
   if(total!==2**refs.length || subsets.length!==total || !subsets[0].feasible ||
      subsets.some((row,i)=>row.removed.join()!==deleted(refs,i).join()) ||
      feasible!==subsets.filter(s=>s.feasible).length) throw Error("组合复验记录不完整");
-  const engine=search(refs,m);
-  let step=engine.next();
-  while(!step.done) step=engine.next(step.value.map(mask=>subsets[mask]));
-  const result=step.value;
-  if(minimum.strategy && JSON.stringify(minimum.strategy)!==JSON.stringify(result))
-    throw Error("提议记录与逐轮回放不一致");
+  let result=minimum.strategy;
+  if(recompute) {
+    const engine=search(refs,m);
+    let step=engine.next();
+    while(!step.done) step=engine.next(step.value.map(mask=>subsets[mask]));
+    result=step.value;
+    if(minimum.strategy && JSON.stringify(minimum.strategy)!==JSON.stringify(result))
+      throw Error("提议记录与逐轮回放不一致");
+  }
   const base=subsets.findIndex(row=>row.removed.join()===[...accepted].sort().join());
   if(!subsets[base]?.feasible) throw Error("当前工程未通过组合复验");
   const branches=refs.map((ref,i)=>{

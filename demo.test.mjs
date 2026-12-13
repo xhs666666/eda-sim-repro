@@ -48,7 +48,7 @@ for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(k
     assert.match(nodes["impact-kicker"].textContent,/再删 R42/);
     assert.match(nodes["impact-check"].textContent,/10 Hz.*通过变为超差.*-8\.2468 dB.*-6\.5030 dB/);
     assert.equal(nodes["branch-options"].children.length,8);
-    assert.equal(nodes["model-list"].children.length,3);
+    assert.equal(nodes["model-list"].children.length,kind==="analysis"?3:0);
     nodes["inspect-net"].children.find(x=>x["data-part"]==="R11").events.click();
     assert.match(nodes["impact-kicker"].textContent,/恢复 R11/);
     assert.match(nodes["impact-evidence"].textContent,/输入电流/);

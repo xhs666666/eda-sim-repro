@@ -1,3 +1,5 @@
+import { reviewSample } from "./deepseek-review.mjs";
+import { replayTrial } from "./gpt-archive.mjs";
 import { stageMap } from "./ladder.mjs";
 import { readUpload } from "./native-rc.mjs";
 import { validateMeasurement } from "./acceptance.mjs";
@@ -30,6 +32,8 @@ const assets = {
   "/studio.js": ["studio.js", "text/javascript; charset=utf-8"],
 };
 let active = false;
+let officialDeepSeek=process.env.DEEPSEEK_API_KEY?.trim();
+const dualSettings=()=>({...process.env,DEEPSEEK_API_KEY:officialDeepSeek});
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers });
@@ -105,7 +109,7 @@ function artifact(res, id, file) {
         files[name] = readFileSync(join(dir,name));
       }
       if (entry.isFile() && (/^(original|handoff|trial-[1-6])(?:\.cir|-readback\.json|-waveform\.csv)$/.test(name) || modelTurn.test(name) ||
-        ["result.json", "source.cir", "model-input.txt", "model-reply.json"].includes(name))) {
+        ["result.json", "source.cir", "model-input.txt", "model-reply.json", "model.json", "benchmark.json", "gpt-history.json"].includes(name))) {
         files[name] = readFileSync(join(dir, name));
       }
     }
@@ -122,6 +126,8 @@ function artifact(res, id, file) {
       ...(activeFilter ? ["OPAx333 为带告警的历史波形回放，理想跟随器由本机独立复算。仅供排查。"] : []),
       ...(report.source?.type === "spice-ac" ? ["含本地原始网表 source.cir，分享前请检查文件内容。波形为独立 ngspice 复算。"] : []),
       ...(report.planSource === "exhaustive" ? ["独立枚举生成的最小方案，不计为 AI 试删结果。"] : []),
+      ...(report.model?.mode==="deepseek-live" ? ["本次由 DeepSeek 提议，另附 GPT 0.3.0 历史回答。两者使用同一电路，提示词不同。"] : []),
+      ...(report.model?.mode==="recorded" ? ["GPT 提议取自 0.3.0 历史案例 "+report.model.label+"，本轮重新仿真。model-reply.json 为历史原文。model.json 和 benchmark.json 对应原始三例。"] : []),
       "result.json 记录验收条件、候选和判定。",
       activeFilter ? "含逐脚回读、理想网表与幅相 CSV、厂商模板及历史记录，不含厂商模型。"
         : "各工程附对应的网表、逐脚回读和实测扫频 CSV。",
@@ -159,9 +165,11 @@ export async function handle(req, res) {
   if (req.headers.host !== allowedHost) return json(res, 403, { error: "请使用本机工作台地址" });
   const route = new URL(req.url, `http://${allowedHost}`).pathname;
   try {
+    if(req.method==="GET" && route==="/api/deepseek-status")
+      return json(res,200,{configured:Boolean(officialDeepSeek)});
     if (req.method === "GET" && route === "/api/dual-status") {
       // Validate configuration locally. Do not call an endpoint or return provider details.
-      try { dualProviders(); } catch { return json(res,200,{configured:false}); }
+      try { dualProviders(dualSettings()); } catch { return json(res,200,{configured:false}); }
       return json(res,200,{configured:true});
     }
     const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
@@ -201,12 +209,21 @@ export async function handle(req, res) {
           (input.strategy!==undefined && input.strategy!=="sensitivity"))) throw Error("本地文件仅允许单独在本机复验");
         const path = join(runs, id);
         const respond = report => json(res,200,{id,...report,network:networkFor(report)});
+        if (input.caseId?.startsWith("gpt-")) {
+          if(input.strategy==="deepseek" && Object.keys(input).length===2 && /^gpt-[ABC]$/.test(input.caseId)) {
+            if(req.headers.origin!=="http://"+allowedHost) return json(res,403,{error:"仅允许从本机工作台发起复核"});
+            return respond(await reviewSample(input.caseId.slice(4),path,officialDeepSeek));
+          }
+          if(Object.keys(input).length!==1 || !/^gpt-[ABC]$/.test(input.caseId))
+            throw Error("模型记录仅允许按原始样板复验");
+          return respond(await replayTrial(input.caseId.slice(4),path));
+        }
         if (input.caseId==="decision-080") {
           const live = input.strategy === "dual-model";
           if (Object.keys(input).length !== (live ? 2 : 1)) throw Error("双路试删仅支持固定三级 RC 样板");
           if (live && req.headers.origin !== "http://" + allowedHost)
             return json(res,403,{error:"请在本机工作台确认双模型请求"});
-          await runDecision(live ? "live" : "offline",path);
+          await runDecision(live ? "live" : "offline",path,live?dualProviders(dualSettings()):undefined);
           return respond(JSON.parse(readFileSync(join(path,"result.json"),"utf8")));
         }
         if (input.caseId==="active-070") {
@@ -249,6 +266,8 @@ export async function handle(req, res) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  createServer(handle).listen(port, "127.0.0.1", () => console.log(`仿真复现工作台 http://${allowedHost}`));
+export function startStudio({deepseekKey=officialDeepSeek}={}) {
+  officialDeepSeek=deepseekKey?.trim();
+  return createServer(handle).listen(port,"127.0.0.1",()=>console.log("仿真复现工作台 http://"+allowedHost));
 }
+if(process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) startStudio();
