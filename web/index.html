@@ -130,13 +130,22 @@
         </dl>
       </section>
 
+      <section id="turn-compare" class="turn-compare" aria-labelledby="turn-title" hidden>
+        <div class="turn-heading">
+          <h2 id="turn-title"></h2>
+          <button id="return-selected" class="button secondary" type="button">回看保留版</button>
+        </div>
+        <p id="turn-explanation"></p>
+        <div id="turn-options" class="turn-options"></div>
+      </section>
       <div class="workspace">
         <section class="graph-panel" aria-labelledby="chart-heading">
           <header class="graph-heading">
             <div><h2 id="chart-heading">交流扫频</h2><p id="graph-note">复验完成后显示实测曲线。</p></div>
             <div id="chart-modes" class="chart-modes" role="group" aria-label="图表视图" hidden>
               <button id="show-gain" type="button" aria-pressed="true">增益</button>
-              <button id="show-delta" type="button" aria-pressed="false">偏差</button>
+              <button id="show-delta" type="button" aria-pressed="false">增益差</button>
+              <button id="show-phase" type="button" aria-pressed="false" hidden>相位差</button>
             </div>
           </header>
           <div id="legend" class="legend" hidden>
@@ -154,6 +163,7 @@
               <label for="cursor-position">频点游标</label>
               <input id="cursor-position" type="range" min="0" max="0" value="0" aria-describedby="cursor">
               <div class="jump-tools">
+                <button class="quiet" id="jump-secondary" type="button" hidden>100 Hz</button>
                 <button class="quiet" id="jump-test" type="button">验收频点</button>
                 <button class="quiet" id="jump-peak" type="button" hidden>最大偏差</button>
               </div>

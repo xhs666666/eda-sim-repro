@@ -33,7 +33,7 @@ test('dual mode rejects imported projects, custom settings and unconfirmed netwo
 
 async function exerciseUI(report,files) {
   const file=path=>readFileSync(new URL('../web/'+path,import.meta.url),'utf8');
-  const el=()=>({hidden:false,classList:{toggle(){}},events:{},dataset:{},setAttribute(){},append(){},
+  const el=()=>({hidden:false,classList:{toggle(){}},events:{},dataset:{},setAttribute(k,v){this[k]=v},append(...items){this.children=items},
     replaceChildren(...items){this.items=items},addEventListener(k,fn){this.events[k]=fn}});
   const nodes=Object.fromEntries(Array.from(file('index.html').matchAll(/\bid="([^"]+)"/g),m=>[m[1],el()]));
   const form=nodes.configuration;
@@ -63,6 +63,27 @@ async function exerciseUI(report,files) {
   assert.equal(nodes['checks-rows'].items.length,2);
   assert.match(nodes['result-notice'].textContent,/256.*32.*10.*3/);
   assert.match(nodes['graph-note'].textContent,/201 点/);
+  assert.equal(nodes['turn-compare'].hidden,false);
+  const [before,after]=nodes['turn-options'].items;
+  assert.match(before.children[0].textContent,/第4轮.*R41/);
+  assert.match(after.children[0].textContent,/第5轮.*R41/);
+  await before.events.click();
+  assert.match(nodes['graph-note'].textContent,/0.1376°/);
+  await after.events.click();
+  assert.match(nodes['graph-note'].textContent,/0.2067°/);
+  assert.match(nodes.cursor.textContent,/120.2264.*0.2067°/);
+  assert.equal(nodes['show-phase']['aria-pressed'],'true');
+  nodes['jump-secondary'].events.click();
+  assert.match(nodes.cursor.textContent,/100 Hz.*-4.9186.*-4.8708/);
+  assert.match(nodes['limit-label'].textContent,/-4.88/);
+  nodes['jump-test'].events.click();
+  assert.match(nodes['limit-label'].textContent,/-30/);
+  nodes['show-phase'].events.click();
+  nodes['jump-peak'].events.click();
+  assert.match(nodes.cursor.textContent,/0.2067°/);
+  await nodes.steps.items[0].events.click();
+  assert.equal(nodes['show-phase'].hidden,true);
+  assert.equal(nodes['show-gain']['aria-pressed'],'true');
   await nodes.steps.items.at(-1).events.click();
   assert.match(nodes['candidate-csv'].href,/trial-12-waveform/);
   form.elements.source.value='import';
@@ -83,6 +104,9 @@ test('offline Studio exports a replayable project pair and detects tampering eve
   for(const key of ['selected/selected.eprj3','selected/sch/Schematic1/P1.esch2'])
     assert.deepEqual(selected[key],files[key]);
   assert.equal((await request(url+'trial-12-waveform.csv')).data.toString().trim().split('\n').length,202);
+  const phaseRows=Buffer.from(files['trial-9-waveform.csv']).toString().trim().split('\n');
+  assert.equal(phaseRows[0],'frequency_hz,gain_db,phase_deg');
+  assert.equal(phaseRows.length,202);
   await exerciseUI(report,files);
   const dir=mkdtempSync(join(tmpdir(),'dual-zip-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -100,6 +124,7 @@ test('offline Studio exports a replayable project pair and detects tampering eve
   assert.equal(result.manifestFilesVerified,Object.keys(files).length-1);
   delete files['manifest.json'];
   for(const [name,change,reason] of [
+    ['trial-9-waveform.csv',s=>s.replace(/(\n1,[^,]+,)[^\n]+/,(_,prefix)=>prefix+"99.1"),/证据不一致/],
     ['trial-12-waveform.csv',s=>s+' ',/证据不一致/],
     ['selected/sch/Schematic1/P1.esch2',s=>s.replaceAll('22000','23000'),/原理图|回读/],
     ['eda-check.json',s=>s.replace(/"maxDb": [^,]+,/,'"maxDb": 9,'),/ngspice/],
@@ -111,4 +136,18 @@ test('offline Studio exports a replayable project pair and detects tampering eve
     await assert.rejects(()=>verifyHandoff(dir),reason);
     writeFileSync(join(dir,name),files[name]);
   }
+});
+
+test('legacy 0.8.0 gain-only evidence still verifies offline',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'dual-legacy-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const files=unzipSync(readFileSync(new URL('../evidence/decision-080/dual-rc.zip',import.meta.url)));
+  for(const [name,bytes] of Object.entries(files)){
+    const path=join(dir,name);
+    mkdirSync(dirname(path),{recursive:true});
+    writeFileSync(path,bytes);
+  }
+  const verified=await verifyHandoff(dir);
+  assert.equal(verified.decisionVerified,true);
+  assert.equal(verified.retained,10);
 });

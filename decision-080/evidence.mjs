@@ -6,12 +6,14 @@ import {verifyBridge} from './bridge.mjs';
 
 const csvRow=values=>values.map(recordNumber).join(',');
 const json=value=>recordJSON(value,2)+'\n';
-export function evidence(mode,result) {
+const phaseHeader='frequency_hz,gain_db,phase_deg';
+export function evidence(mode,result,withPhase=true) {
   const {rows,...oracle}=audit();
   const gap=result.retained-oracle.minimum;
   if(!rows.some(r=>r.accepted && isDeepStrictEqual(r.removed,result.removed))) throw Error('Combination audit failed');
   const report={format:'decision-080',mode,baseline:{project:'original/original.eprj3'},selected:{project:'selected/selected.eprj3'},thresholds,ladder,
     ...result,oracle,gap,attempts:result.history.reduce((n,r)=>n+r.trials.length,0)};
+  if(withPhase) report.waveformHeader=phaseHeader;
   const csv=['frequency_hz,original_db,original_phase_deg,selected_db,selected_phase_deg'];
   const after=solve(result.removed);
   solve([]).forEach((p,i)=>csv.push(csvRow([p.hz,p.magDb,p.phase,after[i].magDb,after[i].phase])));
@@ -22,7 +24,9 @@ export function evidence(mode,result) {
   const branches=[[],...result.history.flatMap(r=>r.trials.map(t=>t.removed))];
   branches.forEach((removed,i)=>{
     const name=i?'trial-'+i:'original';
-    files[name+'-waveform.csv']='frequency_hz,gain_db\n'+solve(removed).map(p=>csvRow([p.hz,p.magDb])).join('\n')+'\n';
+    const header=withPhase?phaseHeader:'frequency_hz,gain_db';
+    const samples=solve(removed).map(p=>csvRow(withPhase?[p.hz,p.magDb,p.phase]:[p.hz,p.magDb]));
+    files[name+'-waveform.csv']=[header,...samples,''].join('\n');
   });
   return {files,summary};
 }
@@ -44,7 +48,8 @@ export async function verifyDecision(requireFile,verifySavedProject,full=false) 
       }};
     });
   }
-  const {files,summary}=evidence(report.mode,await decide(agents));
+  // Legacy 0.8.0 reports have no header field and contain gain-only waveforms.
+  const {files,summary}=evidence(report.mode,await decide(agents),Object.hasOwn(report,'waveformHeader'));
   for(const [name,expected] of Object.entries(files)) if(read(name)!==expected) throw Error('证据不一致 '+name);
   return {verified:true,decisionVerified:true,...await verifyBridge(report,requireFile,verifySavedProject,full),...summary};
 }

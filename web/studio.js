@@ -14,7 +14,7 @@ const palette = {
 };
 const frequencies = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
 const waveforms = new Map();
-let active, picture, chartRequest = 0, deltaMode = false, index = 0;
+let active, picture, chartRequest = 0, viewMode = "gain", index = 0;
 let plot, frameRequest;
 
 const db = (number, digits = 2) => Number.isFinite(number) ? number.toFixed(digits) + " dB" : "—";
@@ -32,12 +32,15 @@ function notice(message) {
   node("result-notice").hidden = !message;
 }
 
-function loadWaveform(runId, file) {
+function loadWaveform(runId, file, header) {
   if (!waveforms.has(file)) {
     const request = fetch(artifact(runId, file)).then(async response => {
       if (!response.ok) throw new Error("波形文件读取失败，请重新选择该记录。");
-      const rows = (await response.text()).trim().split("\n").slice(1).map(line => line.split(",").map(Number));
-      if (rows.length < 2 || rows.some(row => row.length !== 2 || !row.every(Number.isFinite))) {
+      const [first,...lines] = (await response.text()).trim().split(/\r?\n/);
+      if (header && first!==header) throw Error("波形列名与报告不一致。");
+      const rows = lines.map(line => line.split(",").map(x => x.trim() ? Number(x) : NaN));
+      if (rows.length < 2 || rows.some((row,i) => row.length !== (header ? 3 : 2) ||
+          !row.every(Number.isFinite) || (i>0 && row[0]<=rows[i-1][0]))) {
         throw new Error("波形采样数据不完整。");
       }
       return rows;
@@ -57,7 +60,9 @@ function niceStep(span, ticks) {
 function drawChart() {
   frameRequest = undefined;
   if (!picture || canvas.hidden) return;
-  const { original, trial, difference, cutoff, frequency, sweep } = picture;
+  const { original, trial, cutoff, frequency } = picture;
+  const phase = viewMode==="phase", deltaMode = viewMode!=="gain";
+  const difference = phase ? picture.phaseDiff : picture.difference;
   const bounds = canvas.getBoundingClientRect();
   const w = bounds.width, h = bounds.height, factor = window.devicePixelRatio || 1;
   if (!w || !h) return;
@@ -71,7 +76,7 @@ function drawChart() {
   ctx.clearRect(0, 0, w, h);
   const box = { left: w < 370 ? 47 : 56, right: w - 18, top: 10, bottom: h - 35 };
   const first = original[0][0], last = original.at(-1)[0];
-  const limit = deltaMode ? sweep.toleranceDb : cutoff;
+  const limit = phase ? picture.phase.limit : deltaMode ? picture.sweep.toleranceDb : cutoff;
   const data = deltaMode ? difference : [...original, ...trial];
   const low = deltaMode ? 0 : Math.min(limit, ...data.map(p => p[1]));
   const high = Math.max(limit, ...data.map(p => p[1]));
@@ -120,7 +125,7 @@ function drawChart() {
   ctx.save();
   ctx.translate(9, (box.top + box.bottom) / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillText("dB", 0, 0);
+  ctx.fillText(phase ? "°" : "dB", 0, 0);
   ctx.restore();
 
   line([[box.left, y(limit)], [box.right, y(limit)]], palette.delta, [2, 4], 1.2);
@@ -148,8 +153,15 @@ function setCursor(next) {
   slider.value = index;
   const [frequency, original] = picture.original[index];
   const trial = picture.trial[index]?.[1];
-  const readings = [hz(frequency), "原始 " + db(original, 3)];
-  if (trial !== undefined) readings.push("试删 " + db(trial, 3), "偏差 " + db(Math.abs(original - trial), 3));
+  const readings = [hz(frequency)];
+  if (viewMode==="phase") {
+    readings.push("原始 " + degrees(picture.original[index][2]), "试删 " + degrees(picture.trial[index][2]),
+      "相差 " + degrees(picture.phaseDiff[index][1]));
+  } else {
+    const digits = active.waveformHeader ? 4 : 3;
+    readings.push("原始 " + db(original, digits));
+    if (trial !== undefined) readings.push("试删 " + db(trial, digits), "偏差 " + db(Math.abs(original - trial), digits));
+  }
   assign("cursor", readings.join("  /  "));
   slider.setAttribute("aria-valuetext", readings.join("，"));
   redraw();
@@ -163,16 +175,40 @@ function goToFrequency(frequency) {
   setCursor(nearest);
 }
 
-function chartMode(showDelta) {
-  deltaMode = showDelta;
-  node("show-gain").setAttribute("aria-pressed", String(!showDelta));
-  node("show-delta").setAttribute("aria-pressed", String(showDelta));
+const degrees = value => value.toFixed(4) + "°";
+const phaseDistance = (a,b) => Math.abs(((a-b+180)%360+360)%360-180);
+function chartMode(mode) {
+  if (!picture) return;
+  if ((mode==="phase" && !picture.phase) || (mode==="delta" && !picture.sweep)) mode="gain";
+  viewMode = mode;
+  const {step,phase,sweep,cutoff,frequency} = picture;
+  const showPhase = mode==="phase", showDelta = mode!=="gain";
+  for (const name of ["gain","delta","phase"]) {
+    node("show-"+name).setAttribute("aria-pressed",String(mode===name));
+  }
+  node("show-phase").hidden = !phase;
   node("baseline-legend").hidden = showDelta;
   node("trial-legend").hidden = showDelta || !picture.trial.length;
   node("delta-legend").hidden = !showDelta;
-  assign("limit-label", showDelta ? "扫频容差" : "增益下限");
-  canvas.setAttribute("aria-label", showDelta ? "扫频绝对偏差曲线。采样读数见下方。" : "交流增益曲线。采样读数见下方。");
-  redraw();
+  assign("limit-label", showPhase ? "相位容差 " + phase.limit + "°" :
+    showDelta ? "增益容差 " + db(sweep.toleranceDb) : hz(frequency) + " 增益下限 " + db(cutoff));
+  canvas.setAttribute("aria-label", (showPhase ? "最短相位差" : showDelta ? "增益绝对偏差" : "交流增益") + "曲线。采样读数见下方。");
+  const detail = showPhase
+    ? sweep.samples + " 点最大相差 " + degrees(phase.delta) + " @ " + hz(phase.hz) + (phase.delta>phase.limit?" · 超过容差":" · 容差内")
+    : sweep ? sweep.samples + " 点最大偏差 " + db(sweep.maxDeviationDb, 3) + " @ " + hz(sweep.atHz) + "（容差 " + db(sweep.toleranceDb) + "）"
+    : step?.reason ?? "基线实测曲线";
+  assign("graph-note",(step ? step.ref + " · " : "") + detail);
+  if (showPhase) goToFrequency(phase.hz);
+  else if (showDelta) goToFrequency(sweep.atHz);
+  else goToFrequency(frequency);
+}
+
+function jumpToCheck(secondary=false) {
+  if (!picture) return;
+  const check=secondary ? active.original.checks[0] : active.measurement;
+  picture.frequency=check.hz;
+  picture.cutoff=check.minDb;
+  chartMode("gain");
 }
 
 function renderChecks(step) {
@@ -203,27 +239,34 @@ function renderChecks(step) {
   node("checks-rows").replaceChildren(...rows);
 }
 
-async function selectStep(step) {
+async function selectStep(step, requestedMode=viewMode) {
   const request = ++chartRequest;
   const report = active;
   try {
     const [original, trial] = await Promise.all([
-      loadWaveform(report.id, "original-waveform.csv"),
-      step?.waveform ? loadWaveform(report.id, step.waveform) : [],
+      loadWaveform(report.id, "original-waveform.csv",report.waveformHeader),
+      step?.waveform ? loadWaveform(report.id, step.waveform,report.waveformHeader) : [],
     ]);
     if (request !== chartRequest) return;
-    renderChecks(step);
     if (trial.length && (original.length !== trial.length || original.some(([f], i) => f !== trial[i][0]))) {
       throw new Error("两条波形的采样频点不一致。");
     }
     const difference = trial.map(([f, value], i) => [f, Math.abs(original[i][1] - value)]);
     const sweep = step?.sweep;
-    picture = { original, trial, difference, cutoff: report.measurement.minDb, frequency: report.measurement.hz, sweep };
-    document.querySelectorAll(".trace-row").forEach(row => row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
-    const detail = sweep
-      ? sweep.samples + " 点最大偏差 " + db(sweep.maxDeviationDb, 3) + " @ " + hz(sweep.atHz) + "（容差 " + db(sweep.toleranceDb) + "）"
-      : step?.reason ?? "基线实测曲线";
-    assign("graph-note", (step ? step.ref + " · " : "") + detail);
+    const phase = report.waveformHeader ? step?.phase : undefined;
+    const phaseDiff = phase ? trial.map(([f,,v],i)=>[f,phaseDistance(original[i][2],v)]) : [];
+    if (phase) {
+      const peak=phaseDiff.find(([f])=>f===phase.hz);
+      if (phaseDiff.length!==sweep.samples || !peak || Math.abs(peak[1]-phase.delta)>1e-7 ||
+        Math.abs(Math.max(...phaseDiff.map(p=>p[1]))-phase.delta)>1e-7) throw Error("相位曲线与判定记录不符。");
+    }
+    renderChecks(step);
+    picture = { original, trial, difference, phaseDiff, phase, step,
+      cutoff:report.measurement.minDb, frequency:report.measurement.hz, sweep };
+    document.querySelectorAll(".trace-row, .turn-options button").forEach(row =>
+      row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
+    node("jump-secondary").hidden = report.format!=="decision-080";
+    assign("jump-test",report.format==="decision-080"?"1 kHz":"验收频点");
     node("chart-placeholder").hidden = true;
     canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = false;
     node("show-delta").disabled = !sweep;
@@ -232,8 +275,8 @@ async function selectStep(step) {
     if (step?.waveform) node("candidate-csv").href = artifact(report.id, step.waveform);
     slider.max = original.length - 1;
     slider.disabled = false;
-    chartMode(deltaMode && Boolean(sweep));
-    goToFrequency(sweep && !sweep.passed ? sweep.atHz : picture.frequency);
+    chartMode(requestedMode);
+    if (viewMode==="gain" && sweep && !sweep.passed) goToFrequency(sweep.atHz);
   } catch (error) {
     if (request !== chartRequest) return;
     if (!picture) {
@@ -341,6 +384,7 @@ function decisionReport(data) {
   const test = assessment.tests[1];
   let number = 0;
   const steps = history.flatMap(row=>row.trials.map(t=>({
+    part:t.ref, removed:t.removed, phase:{...t.phase,limit:thresholds.phaseToleranceDeg},
     ref:"第"+row.turn+"轮 · "+t.ref, waveform:"trial-"+(++number)+"-waveform.csv",
     decision:row.chosen===t.ref?"accepted":t.accepted?"alternative":"rejected",
     db:t.tests[1].after, checks:checks(t,"after"),
@@ -354,6 +398,47 @@ function decisionReport(data) {
     baseline:{...data.baseline,parts:[...data.ladder.backbone,...data.ladder.capacitors,...data.ladder.resistors]},
     original:{db:test.before,failed:test.before<test.minDb,checks:checks(assessment,"before")},
     current:{db:test.after},accepted:removed,finalPartCount:retained,steps};
+}
+
+// Match a previously feasible branch to its later rejection. Live runs can follow a different order.
+function compareTurns(report) {
+  const panel=node("turn-compare");
+  panel.hidden=true;
+  node("turn-options").replaceChildren();
+  if (!report.waveformHeader) return;
+  const alternatives=new Map();
+  const selected=report.steps.findLast(step=>step.decision==="accepted");
+  for (const next of report.steps) {
+    if (next.decision==="alternative") alternatives.set(next.part,next);
+    const prior=alternatives.get(next.part);
+    if (!prior || next.decision!=="rejected" || !selected) continue;
+    const added=next.removed.filter(ref=>!prior.removed.includes(ref));
+    const changed=next.checks.filter((c,i)=>c.status!==prior.checks[i].status);
+    const impacts=changed.map(c=>hz(c.hz)+" 的超差消失");
+    if (!next.sweep.passed) impacts.push("增益差超过 "+db(next.sweep.toleranceDb));
+    if (next.phase.delta>next.phase.limit) impacts.push("相位差超过 "+next.phase.limit+"°");
+    assign("turn-title","为什么这次要保留 "+next.part+"？");
+    assign("turn-explanation","两次试删之间已删去 "+added.join("、")+"。再删 "+next.part+"，"+impacts.join("，")+"。");
+    node("turn-options").replaceChildren(...[prior,next].map(step=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.dataset.ref=step.ref;
+      const title=document.createElement("b");
+      title.textContent=step.ref+(step===prior?" · 备选":" · 拒绝");
+      const note=document.createElement("span");
+      const metrics=changed.map(c=>hz(c.hz)+" 增益 "+db(step.checks.find(k=>k.id===c.id).db,5));
+      if (!next.sweep.passed) metrics.push("最大增益差 "+db(step.sweep.maxDeviationDb,4));
+      metrics.push("最大相差 "+degrees(step.phase.delta));
+      note.textContent=metrics.join("　");
+      if (step===next) note.className="changed";
+      button.append(title,note);
+      button.addEventListener("click",()=>selectStep(step,next.phase.delta>next.phase.limit?"phase":!next.sweep.passed?"delta":"gain"));
+      return button;
+    }));
+    node("return-selected").onclick=()=>selectStep(selected,"gain");
+    panel.hidden=false;
+    return;
+  }
 }
 
 function showProposals(report) {
@@ -467,11 +552,12 @@ function renderReport() {
   }
 
   const list = node("steps");
-  list.className = "trace-group";
+  compareTurns(active);
+  list.className = dual ? "trace-group dual-list" : "trace-group";
   list.replaceChildren(...[null, ...steps].map(step => traceRow(step, original)));
   picture = undefined;
   waveforms.clear();
-  deltaMode = false;
+  viewMode = "gain";
   canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
@@ -568,9 +654,15 @@ for (const type of ["pointermove", "pointerdown"]) canvas.addEventListener(type,
   goToFrequency(plot.at(ratio));
 });
 slider.addEventListener("input", () => setCursor(Number(slider.value)));
-node("jump-test").addEventListener("click", () => goToFrequency(picture.frequency));
-node("jump-peak").addEventListener("click", () => goToFrequency(picture.sweep.atHz));
-node("show-gain").addEventListener("click", () => chartMode(false));
-node("show-delta").addEventListener("click", () => chartMode(true));
+node("jump-test").addEventListener("click", () => jumpToCheck());
+node("jump-secondary").addEventListener("click", () => jumpToCheck(true));
+node("jump-peak").addEventListener("click", () => goToFrequency(viewMode==="phase"?picture.phase.hz:picture.sweep.atHz));
+for (const mode of ["gain","delta","phase"]) {
+  node("show-"+mode).addEventListener("click",()=>chartMode(mode));
+}
+if (typeof location!=="undefined" && new URLSearchParams(location.search).get("case")==="decision-080") {
+  form.elements.source.value="sample";
+  form.elements.caseId.value="decision-080";
+}
 switchSource();
 form.requestSubmit(localButton);
