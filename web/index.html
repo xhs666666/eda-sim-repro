@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.9.1</small>
+      <strong>仿真复现工作台</strong><small>v0.10.0</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -59,19 +59,20 @@
               <small>自动识别端口与扫频 · 64 KiB 内</small>
             </div>
             <div class="example-links">
+              <button id="try-band" class="text-action" type="button">四级带通示例</button>
               <button id="try-three" class="text-action" type="button">三级精简示例</button>
               <button id="try-net" class="text-action" type="button">载入相位验收示例</button>
             </div>
             <div id="net-summary" hidden>
               <strong id="net-name"></strong>
-              <p id="net-route"></p><p id="net-sweep"></p>
+              <p id="net-route"></p><p id="net-stages"></p><p id="net-sweep"></p>
               <button id="clear-net" class="text-action" type="button">移除文件</button>
             </div>
             <p id="net-error" role="alert"></p>
             <label class="field" id="path-field">或填写本机工程路径
               <input name="project" placeholder=".eprj3 或 .cir 完整路径" autocomplete="off" spellcheck="false">
             </label>
-            <small>仅本机处理。支持 1 至 3 级无源 RC。完整证据会包含原始网表，请留意分享范围。</small>
+            <small>仅本机处理。支持 1 至 4 级无源 RC 高通、低通及混合级联。完整证据会包含原始网表，请留意分享范围。</small>
           </section>
           <div class="control-divider"></div>
           <div id="decision-settings" hidden>
@@ -118,7 +119,7 @@
             <label class="field">元件位号 <input name="order" placeholder="R2, R3" autocomplete="off" spellcheck="false"><small>留空时使用当前策略。</small></label>
           </details>
           <label class="audit-option"><input type="checkbox" name="audit" checked>核对最小规模</label>
-          <small class="audit-help">额外复算所有接地电阻组合，最多 256 组。原工程已达标时跳过。</small>
+          <small class="audit-help">额外复算可试删接地电阻的所有组合，最多 256 组。原工程已达标时跳过。</small>
           <label class="audit-option" id="auto-option" hidden><input name="autoMinimum" type="checkbox" checked>有更小方案时自动生成并复验</label>
           </fieldset>
         </fieldset>
@@ -189,6 +190,7 @@
           <p id="graph-note">复验完成后显示实测曲线。</p>
           <div id="schematic" hidden>
             <p id="network-path"></p>
+            <ol id="stages" aria-label="各级固定元件" hidden></ol>
             <div class="drawing" tabindex="0" aria-label="电路图，可横向浏览">
               <svg id="network" role="group"></svg>
             </div>
@@ -216,6 +218,16 @@
             </div>
             <output id="cursor" class="cursor" for="cursor-position"></output>
           </div>
+          <section id="response" aria-label="扫频特征" hidden>
+            <div class="response-head"><h3>扫频特征</h3><span id="matrix-result"></span></div>
+            <div id="band-metrics">
+              <button type="button" id="edge-low">下限频率<strong id="band-low"></strong></button>
+              <button type="button" id="edge-peak">采样峰值<strong id="band-peak"></strong></button>
+              <button type="button" id="edge-high">上限频率<strong id="band-high"></strong></button>
+              <div>带宽<strong id="band-width"></strong></div>
+            </div>
+            <p id="band-caption"></p>
+          </section>
         </section>
 
         <section class="trace-panel" aria-labelledby="trace-heading">

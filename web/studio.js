@@ -102,7 +102,7 @@ function drawChart() {
   const high = Math.max(limit, ...data.map(p => p[1]));
   const step = niceStep(high - low || 1, 5);
   const bottom = deltaMode ? 0 : Math.floor(low / step) * step;
-  const top = Math.max(bottom + step, Math.ceil(high / step + 0.12) * step);
+  const top = Math.max(bottom + step, high<=0 && high>=-step && !deltaMode ? 0 : Math.ceil(high / step + 0.12) * step);
   const logAxis = active.measurement.sweep?.scale === "dec";
   const fraction = f => logAxis ? Math.log(f/first)/Math.log(last/first) : (f-first)/(last-first);
   const at = ratio => logAxis ? first*(last/first)**ratio : first+(last-first)*ratio;
@@ -120,6 +120,13 @@ function drawChart() {
     ctx.setLineDash([]);
   }
 
+  const band=picture.response?.band;
+  if(!deltaMode && band?.widthHz!=null) {
+    const a=x(band.lowerHz), b=x(band.upperHz);
+    ctx.fillStyle="rgba(37,127,103,0.08)";
+    ctx.fillRect(a,box.top,b-a,box.bottom-box.top);
+    for(const u of [a,b]) line([[u,box.top],[u,box.bottom]],"#74a499",[3,3]);
+  }
   if (deltaMode && high > limit) {
     ctx.fillStyle = palette.overflow;
     ctx.fillRect(box.left, box.top, box.right - box.left, y(limit) - box.top);
@@ -132,16 +139,37 @@ function drawChart() {
     ctx.textAlign = "right";
     ctx.fillText(frequencies.format(level), box.left - 7, y(level));
   }
-  const tickCount = w < 325 ? 2 : 4;
-  const unit = first >= 1e6 ? 1000 : 1;
-  for (let tick = 0; tick <= tickCount; tick++) {
-    const f = at(tick/tickCount);
+  // Reserve both endpoints first, then fit intermediate labels into the
+  // remaining pixels. Prefer powers of ten on wide logarithmic sweeps.
+  const ticks=[first];
+  if(logAxis && last/first>=10) {
+    for(let power=Math.ceil(Math.log10(first));10**power<last*(1-1e-9);power++) {
+      if(10**power>first*(1+1e-9)) ticks.push(10**power);
+    }
+  } else {
+    const intervals=w<360?2:4;
+    for(let i=1;i<intervals;i++) ticks.push(at(i/intervals));
+  }
+  ticks.push(last);
+  const tickDigits=Math.min(14,Math.max(4,Math.ceil(Math.log10(last/(last-first)))+3));
+  function tickText(f) {
+    const value=Number(f.toPrecision(tickDigits));
+    const unit=value>=1e6?1e6:value>=1000?1000:1;
+    return String(Number((value/unit).toPrecision(tickDigits)))+(unit===1e6?"M":unit===1000?"k":"");
+  }
+  let used=box.left;
+  const endLabelLeft=box.right-ctx.measureText(tickText(last)).width;
+  for(const f of ticks) {
+    const text=tickText(f), size=ctx.measureText(text).width;
+    const labelLeft=x(f)-(f===first?0:f===last?size:size/2);
+    if(f!==first && f!==last && (labelLeft<used+8 || labelLeft+size+8>endLabelLeft)) continue;
     line([[x(f), box.top], [x(f), box.bottom]], palette.grid);
-    ctx.textAlign = tick === 0 ? "left" : tick === tickCount ? "right" : "center";
-    ctx.fillText(frequencies.format(f / unit), x(f), box.bottom + 13);
+    ctx.textAlign="left";
+    ctx.fillText(text,labelLeft,box.bottom+13);
+    used=labelLeft+size;
   }
   ctx.textAlign = "center";
-  ctx.fillText(unit === 1000 ? "kHz" : "Hz", (box.left + box.right) / 2, h - 7);
+  ctx.fillText("Hz", (box.left + box.right) / 2, h - 7);
   ctx.save();
   ctx.translate(9, (box.top + box.bottom) / 2);
   ctx.rotate(-Math.PI / 2);
@@ -247,7 +275,8 @@ function drawNetwork(step) {
   const dot=(cx,cy)=>draw("circle",{cx,cy,r:3});
   const ground=(x,y,style,parent)=>path("M"+(x-10)+" "+y+"h20m-17 5h14m-11 5h8",style,parent);
   function series(cx,y,part) {
-    path("M"+(cx-23)+" "+y+"v-7h46v14h-46v-7");
+    if(part.ref.startsWith("C")) path("M"+(cx-23)+" "+y+"h19m0-14v28m8-28v28m0-14h19");
+    else path("M"+(cx-23)+" "+y+"v-7h46v14h-46v-7");
     label(cx,y-17,part.ref);
     label(cx,y+26,part.label,"value");
   }
@@ -256,9 +285,14 @@ function drawNetwork(step) {
     const off=removed.includes(part.ref);
     const style=off?"open":"";
     const group=draw("g",{transform:"translate("+x+" "+y+")"});
-    const trials=branchTrials(part.ref);
-    const description=part.ref+" · "+part.label+(off?" · 已断开":" · 已连接");
+    const trials=part.fixed ? [] : branchTrials(part.ref);
+    const locked=part.fixed && part.ref.startsWith("R");
+    const description=part.ref+" · "+part.label+(locked?" · 高通回流，固定保留":off?" · 已断开":" · 已连接");
     draw("title",{},description,group);
+    if(locked) {
+      draw("rect",{x:-27,y:10,width:54,height:162,rx:8,class:"protected-return"},undefined,group);
+      path("M9 26v-4a5 5 0 0 1 10 0v4m-12 0h14v11H7z","lock",group);
+    }
     if(trials.length) {
       interactive=true;
       if(trials.length>1) multiple=true;
@@ -349,14 +383,25 @@ function drawNetwork(step) {
   const [width,height]=filter?sallenKey():ladder();
   svg.setAttribute("viewBox","0 0 "+width+" "+height);
   svg.setAttribute("width",width);
-  svg.setAttribute("class",filter?"filter":network.series.length===3?"long":network.series.length===2?"medium":"short");
+  svg.setAttribute("class",filter?"filter":network.series.length===4?"long four":network.series.length===3?"long":network.series.length===2?"medium":"short");
   const note=removed.length?"断开 "+removed.join("、")+"。":
     step?.decision==="protected"?"主通路受保护，未断开元件。":"原始连接，支路均连接。";
   const title=filter?"Sallen-Key 有源低通":network.series.length+" 级 RC · "+network.nodes.map(n=>n.net).join(" → ");
   svg.setAttribute("aria-label",title+"。"+note);
-  const hint=multiple?"点选带底色的支路回看，有多条记录时可重复点选。":"点选带底色的支路回看试删记录。";
-  assign("network-note",note+(interactive?hint:""));
+  const hint=active.planSource==="exhaustive"?"":multiple?"点选带底色的支路回看，有多条记录时可重复点选。":"点选带底色的支路回看试删记录。";
+  const locked=network.stages?.filter(s=>s.type==="high").map(s=>s.ground)??[];
+  assign("network-note",note+(locked.length?"固定回流电阻 "+locked.join("、")+"。":"")+(interactive?hint:""));
   assign("network-path",title);
+  const stages=node("stages");
+  stages.hidden=!active.original.response;
+  if(!stages.hidden) stages.replaceChildren(...network.stages.map(stage=>{
+    const el=document.createElement("li");
+    const heading=document.createElement("strong");
+    heading.textContent=stage.type==="high"?"高通":"低通";
+    el.className=stage.type;
+    el.append(heading,stage.series+" · "+stage.ground);
+    return el;
+  }));
 }
 
 function reviewerName(name) {
@@ -455,6 +500,24 @@ function retainedStep() {
   return active.steps.findLast(step=>step.decision==="accepted");
 }
 
+const bandHz=value=>value==null?"未覆盖":Number(value.toPrecision(5))+" Hz";
+function showResponse(response) {
+  node("response").hidden=!response;
+  if(!response) return;
+  const {band,samples,gainErrorDb,phaseErrorDeg}=response;
+  assign("matrix-result","传输矩阵与 ngspice 一致 · "+samples+" 点");
+  node("matrix-result").title="最大增益误差 "+gainErrorDb.toExponential(2)+" dB"+
+    (phaseErrorDeg===undefined?"":"，最大相位误差 "+phaseErrorDeg.toExponential(2)+"°");
+  for(const [key,hz] of [["low",band.lowerHz],["peak",band.peakHz],["high",band.upperHz]]) {
+    assign("band-"+key,bandHz(hz));
+    const button=node("edge-"+key);
+    button.disabled=hz==null;
+    button.onclick=()=>{chartMode("gain");goToFrequency(hz)};
+  }
+  assign("band-width",bandHz(band.widthHz));
+  assign("band-caption","相对采样峰值 "+db(band.peakDb,3)+" 下降 3 dB 的交点由相邻样点估算。点频率可定位最近实测点。");
+}
+
 function chartMode(mode) {
   if (!picture) return;
   if ((mode==="phase" && !picture.phase) || (mode==="delta" && !picture.sweep)) mode="gain";
@@ -473,6 +536,7 @@ function chartMode(mode) {
   const diagram=mode==="circuit";
   node("show-circuit").hidden=presenting || !active.network;
   node("schematic").hidden=!diagram && !presenting;
+  showResponse(diagram?null:picture.response);
   if(diagram || presenting) {
     drawNetwork(step);
     node("restore-network").disabled=step===retainedStep();
@@ -563,7 +627,7 @@ async function selectStep(step, requestedMode=viewMode) {
     assign("step-reason",step?step.ref+" · "+step.reason:"");
     const check=report.format==="decision-080" && requestedMode==="gain" && picture?.frequency===report.original.checks[0].hz
       ?report.original.checks[0]:report.measurement;
-    picture = { original, trial, difference, phaseDiff, phase, step,
+    picture = { original, trial, difference, phaseDiff, phase, step, response:step?.response??report.original.response,
       cutoff:check.minDb, frequency:check.hz, sweep };
     document.querySelectorAll(".trace-row, .turn-options button").forEach(row =>
       row.setAttribute("aria-pressed", String(row.dataset.ref === (step?.ref ?? ""))));
@@ -652,7 +716,7 @@ function renderMinimum(minimum) {
   const { gap, minimumParts, total, feasible, best, samples, subsets } = minimum;
   assign("minimum-title", "最少保留 " + minimumParts + " 件 · " +
     (gap ? "当前方案多留 " + gap + " 件" : "当前方案已达到最小规模"));
-  assign("minimum-description", "固定主路与电容，核对 " + total + " 种接地电阻组合（含原版），" +
+  assign("minimum-description", "固定各级滤波元件，核对 " + total + " 种可试删旁路组合（含原版），" +
     feasible + " 种保持验收状态且 " + samples + " 点扫频均在容差内。组合复算单独计数。");
   const choice=pair?.compact.accepted ?? (gap ? best[0] : active.accepted);
   assign("minimum-example", choice.length ? (pair?"最小方案删去 ":"最小方案之一可删除 ")+choice.join("、")+
@@ -878,14 +942,14 @@ function renderReport(preferredMode) {
   versionSummary();
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
-  assign("report-title", title + (replay ? " · 历史回放" : ""));
+  assign("report-title", (archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : ""));
   node("present").hidden=!active.network;
   if(active.network) steps.forEach((step,i)=>{step.removed=active.network.open[i]});
   const dual = active.format === "decision-080";
   const isFilter = active.format === "active-070";
   assign("trace-note","选择记录查看波形");
   assign("trace-heading", planSource==="exhaustive"?"组合复验":isFilter ? "独立删减组合" : "试删记录");
-  const origin = archive ? (pair?"三级 RC 离线对照":dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
+  const origin = archive ? (pair?(original.response?"高通 × 1 · 低通 × 3":"三级 RC 离线对照"):dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
@@ -965,8 +1029,8 @@ function renderReport(preferredMode) {
   list.replaceChildren(...[null, ...steps].map(step => traceRow(step, original)));
   picture = undefined;
   waveforms.clear();
-  node("screen-panel").hidden=true;
-  viewMode = preferredMode ?? (dual || active.waveformHeader ? "phase" : "gain");
+  node("screen-panel").hidden=node("response").hidden=true;
+  viewMode = preferredMode ?? (original.response?"gain":dual || active.waveformHeader ? "phase" : "gain");
   node("schematic").hidden=true;
   node("chart-frame").hidden=false;
   node("step-reason").hidden=true;
@@ -1021,16 +1085,27 @@ async function inspectFile(file,example) {
     const {startHz,stopHz,points}=info.sweep;
     assign("net-name",source.name);
     assign("net-route",info.levels.join(" → "));
+    const protectedR=info.stages.filter(s=>s.type==="high").map(s=>s.ground);
+    assign("net-stages",info.stages.map(s=>s.type==="high"?"高通":"低通").join(" → ")+
+      (protectedR.length?" · 固定回流电阻 "+protectedR.join("、"):""));
     assign("net-sweep",info.parts+" 件 · "+info.branches.length+" 条旁路 · "+points+" 点，"+hz(startHz)+" – "+hz(stopHz));
     for(const k of ["input","output","hz"]) form.elements[k].value=info[k];
     for(const k of ["acceptance","order"]) form.elements[k].value="";
     if(example) {
-      const three=example==="three-stage";
-      form.elements.minDb.value=three?"-30":"-18";
+      const three=example==="three-stage", band=example==="bandpass";
+      form.elements.minDb.value=band?"-9":three?"-30":"-18";
       form.elements.toleranceDb.value="0.1";
       form.elements.phaseLimit.value="0.2";
       form.elements.acceptance.value=three?JSON.stringify({checks:[{id:"low",kind:"gain",label:"低频",hz:100,minDb:-4.88}]}):"";
       for(const key of ["audit","screen","autoMinimum"]) form.elements[key].checked=true;
+      if(band) {
+        form.elements.acceptance.value=JSON.stringify({checks:[
+          {id:"lower",kind:"gain",label:"低频抑制",hz:10,maxDb:-7},
+          {id:"center",kind:"gain",label:"通带增益",hz:100,minDb:-3},
+          {id:"upper",kind:"gain",label:"高频抑制",hz:10000,maxDb:-45}
+        ]});
+        assign("net-sweep",node("net-sweep").textContent+" · 另验 10 Hz、100 Hz、10 kHz");
+      }
       if(three) assign("net-sweep",node("net-sweep").textContent+" · 另验 100 Hz ≥ −4.88 dB");
     }
     node("net-summary").hidden=false;
@@ -1059,6 +1134,7 @@ async function loadExample(example) {
   finally {if(ticket===revision) reading=false}
 }
 node("try-net").addEventListener("click",()=>loadExample("phase-guard"));
+node("try-band").addEventListener("click",()=>loadExample("bandpass"));
 node("try-three").addEventListener("click",()=>loadExample("three-stage"));
 for(const type of ["dragover","dragleave","drop"]) node("drop-net").addEventListener(type,event=>{
   event.preventDefault();

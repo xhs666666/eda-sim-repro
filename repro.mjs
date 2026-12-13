@@ -1,3 +1,4 @@
+import { checkResponse } from "./rc-response.mjs";
 import { transferPoints } from "./native-wave.mjs";
 import { phaseHeader } from "./sweep-check.mjs";
 import { createHash } from "node:crypto";
@@ -151,7 +152,8 @@ export async function simulate(circuit, measurement, work, suffix) {
   const acceptance = evaluateAcceptance(rows, measurement);
   const csv = [phase?phaseHeader:"frequency_hz,gain_db", ...rows.map(row => row.join(","))];
   writeFileSync(join(work, `${suffix}-waveform.csv`), csv.join("\n") + "\n");
-  return { ...acceptance, deckSha256: hash(deck), engine: result.header.match(/^Command: (.+)$/m)?.[1] };
+  const response=checkResponse(circuit.parts,measurement,rows);
+  return { ...acceptance, ...(response?{response}:{}), deckSha256: hash(deck), engine: result.header.match(/^Command: (.+)$/m)?.[1] };
 }
 
 function connectedAfterRemoval(circuit, { input, output }, ref) {

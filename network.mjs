@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { compareSweeps,parseSweep } from "./sweep-check.mjs";
 import { rankMinima } from "./minimum.mjs";
-import { identifyLadder } from "./ladder.mjs";
+import { identifyLadder, fixedShunts, stageMap } from "./ladder.mjs";
 import { passiveValue } from "./project-source.mjs";
 import { designFor } from "./active-project.mjs";
 
@@ -32,9 +32,10 @@ function rcNetwork(report) {
   const ladder=dual ? report.ladder : identifyLadder([
     ...report.baseline.parts,{ref:"J1",pins:[report.measurement.input]},{ref:"J2",pins:[report.measurement.output]}
   ],report.measurement).ladder;
-  const {levels,backbone,capacitors,resistors}=ladder;
+  const {levels,backbone,resistors}=ladder;
+  const fixed=fixedShunts(ladder);
   const nodes=levels.map(net=>({
-    net,branches:[...capacitors,...resistors].filter(p=>p.pins.includes(net)).map(component)
+    net,branches:[...fixed,...resistors].filter(p=>p.pins.includes(net)).map(p=>({...component(p),fixed:fixed.includes(p)}))
   }));
   const adopted=[];
   const open=dual ? report.history.flatMap(row=>row.trials.map(trial=>trial.removed)) :
@@ -45,14 +46,14 @@ function rcNetwork(report) {
       if(step.decision==="accepted") adopted.push(step.ref);
       return attempted;
     });
-  return {kind:"rc",series:backbone.map(component),nodes,open};
+  return {kind:"rc",stages:stageMap(ladder),series:backbone.map(component),nodes,open};
 }
 
 export function networkFor(report) {
   const active=report.format==="active-070";
   const net=active ? activeNetwork(report) : rcNetwork(report);
   const removable=new Set(active?["R3","R4"]:net.nodes.flatMap(n=>n.branches)
-    .filter(p=>p.ref.startsWith("R")).map(p=>p.ref));
+    .filter(p=>!p.fixed && p.ref.startsWith("R")).map(p=>p.ref));
   for(const refs of net.open) {
     if(new Set(refs).size!==refs.length || refs.some(ref=>!removable.has(ref)))
       throw Error("试删记录与可断开的支路不一致");
@@ -73,7 +74,7 @@ export function minimumView(report,read) {
     if(!sweep.passed) throw Error("最小方案的实测波形超出容差");
     if(phase) sweep.passed=gainPassed;
     steps.push({ref:"联合删减",decision:"accepted",db:current.db,checks:current.checks,
-      sweep,phase,waveform,reason:"独立重建并复验，删去 "+accepted.join("、")});
+      sweep,phase,waveform,response:current.response,reason:"独立重建并复验，删去 "+accepted.join("、")});
   }
   const view={...report,steps,choices:rankMinima(minimum)};
   return {...view,network:networkFor(view)};

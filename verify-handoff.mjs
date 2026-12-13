@@ -1,3 +1,4 @@
+import { checkResponse } from "./rc-response.mjs";
 import { transferPoints } from "./native-wave.mjs";
 import { readNative, matchNative } from "./native-rc.mjs";
 import { auditMinimum, screenBranches, rankMinima } from "./minimum.mjs";
@@ -154,6 +155,8 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
           !Number.isFinite(archived.db) || Math.abs(evaluated.db - archived.db) > 1e-8) {
         throw new Error(saved.name + " 的复算读数或曲线与随附记录不一致");
       }
+      const response=checkResponse(saved.parts,measurement,archivedRows);
+      if(!equal(response,archived.response)) throw Error(saved.name+" 的传输矩阵或通带记录不符");
       if (!saved.unchanged()) throw new Error(saved.name + " 的工程在复核中发生变化");
       return { evaluated, rows, archivedRows };
     };

@@ -5,20 +5,20 @@ import {runInNewContext} from "node:vm";
 import {unzipSync} from "fflate";
 import {buildDemo} from "./demo.mjs";
 
-for (const kind of ["dual","phase-guard","series"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
-  const phase=kind==="phase-guard", pair=kind==="series";
+for (const kind of ["dual","phase-guard","series","bandpass"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
+  const band=kind==="bandpass", phase=kind==="phase-guard", pair=kind==="series";
   const html=buildDemo(kind);
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/<script[^>]*src=|<link[^>]*href=/);
   const text=html.match(/<script id="offline-payload" type="application\/json">([\s\S]+?)<\/script>/)[1];
   const {data}=JSON.parse(text);
-  const zip=readFileSync(pair?"evidence/import-091/series.zip":phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
+  const zip=readFileSync(band?"evidence/mixed-0100/series.zip":pair?"evidence/import-091/series.zip":phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
   assert.deepEqual(Buffer.from(data["evidence.zip"],"base64"),zip);
   const evidence=unzipSync(zip);
   const project=unzipSync(Buffer.from(data["project.zip"],"base64"));
   assert.equal(Object.keys(project).length,4);
   for(const [key,value] of Object.entries(project)) {
-    assert.ok(key.startsWith(pair?"trial-3/":phase?"trial-1/":"selected/"));
+    assert.ok(key.startsWith(band||pair?"trial-3/":phase?"trial-1/":"selected/"));
     assert.deepEqual(value,evidence[key]);
   }
   for (const key of Object.keys(evidence).filter(k=>k==="result.json"||k.endsWith("-waveform.csv")))
@@ -39,6 +39,25 @@ for (const kind of ["dual","phase-guard","series"]) test(kind+" replay uses only
   assert.equal(nodes.present["aria-pressed"],"true");
   assert.equal(nodes.chart.hidden,false);
   assert.equal(nodes.schematic.hidden,false);
+  if(band) {
+    assert.equal(nodes["part-count"].textContent,"16 → 11");
+    assert.equal(nodes.stages.children.length,4);
+    assert.equal(nodes.stages.children[0].className,"high");
+    assert.equal(nodes["band-peak"].textContent,"92.612 Hz");
+    assert.match(nodes["matrix-result"].textContent,/301 点/);
+    assert.equal(nodes["band-width"].textContent,"497.43 Hz");
+    nodes["edge-peak"].onclick();
+    assert.match(nodes.cursor.textContent,/92.6119 Hz/);
+    nodes["show-phase"].events.click();
+    assert.match(nodes["graph-note"].textContent,/0.0966°/);
+    nodes["version-trial"].events.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(nodes["part-count"].textContent,"16 → 13");
+    assert.equal(nodes["band-width"].textContent,"497.76 Hz");
+    assert.match(nodes["graph-note"].textContent,/0.0218°/);
+    assert.equal(requests,0);
+    return;
+  }
   if(pair) {
     const {compact}=JSON.parse(text);
     const compactZip=readFileSync("evidence/import-091/compact.zip");

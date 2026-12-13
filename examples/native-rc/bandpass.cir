@@ -1,0 +1,20 @@
+* Mixed four-stage RC. The high-pass return resistor R1 is protected.
+Vin IN 0 DC 0 AC 1
+C1 HP IN 220n
+R1 0 HP 47k
+R2 HP LP1 10k
+C2 LP1 0 10n
+R3 LP2 LP1 15k
+C3 0 LP2 6.8n
+R4 LP2 OUT 22k
+C4 OUT 0 4.7n
+R11 IN 0 1meg
+R12 0 IN 220k
+R21 LP1 0 22meg
+R22 LP1 0 680k
+R31 LP2 0 33meg
+R32 0 LP2 1meg
+R41 OUT 0 47meg
+R42 OUT 0 330k
+.ac DEC 60 1 100000
+.end

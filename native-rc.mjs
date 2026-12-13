@@ -84,7 +84,7 @@ function parseNative(bytes,title,measurement) {
     if (!match || words.length!==4) bad();
     const ref = match[1].toUpperCase()+match[2], value=numeric(words[3]);
     const pins = words.slice(1,3).map(node);
-    if (value<=0 || pins[0]===pins[1] || refs.has(ref) || refs.size>=14) bad();
+    if (value<=0 || pins[0]===pins[1] || refs.has(ref) || refs.size>=16) bad();
     refs.add(ref);
     parts.push({ref,pins,value:String(value)});
   }

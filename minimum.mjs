@@ -5,12 +5,12 @@ import { compareSweeps } from "./sweep-check.mjs";
 // A batch shares only the ideal voltage source and ground. Internal nets and
 // element names use numeric indices, never spelling derived from user labels.
 export async function batch(spec, measurement, sets) {
-  const { levels, backbone, capacitors, resistors } = spec.ladder;
+  const { levels, backbone, capacitors, returns=[], resistors } = spec.ladder;
   const { points } = sweepSettings(measurement);
   const deck = ["RC subset verification", "Vin source 0 DC 0 AC 1"];
   const outputs = sets.map((removed, i) => {
     const node = n => n === "GND" ? "0" : n === levels[0] ? "source" : "b" + i + "n" + levels.indexOf(n);
-    for (const part of [...backbone, ...capacitors, ...resistors]) {
+    for (const part of [...backbone, ...capacitors, ...returns, ...resistors]) {
       if (!removed.includes(part.ref)) {
         deck.push([part.ref + "b" + i, ...part.pins.map(node), part.value].join(" "));
       }

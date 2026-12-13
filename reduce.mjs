@@ -1,3 +1,4 @@
+import { fixedShunts } from "./ladder.mjs";
 import { screenBranches } from "./minimum.mjs";
 import { readNative, readUpload, matchNative } from "./native-rc.mjs";
 import { verifyHandoff } from "./verify-handoff.mjs";
@@ -50,7 +51,7 @@ export async function reduceProject(body, work, propose, choose) {
   if(screening && (!imported || plan.length || propose || choose || measurement.phaseToleranceDeg===undefined))
     throw Error("幅相预筛仅用于启用相位验收且未指定顺序的本地工程");
   const protectedRefs = spec.ladder
-    ? new Set([...spec.ladder.backbone, ...spec.ladder.capacitors].map(part => part.ref))
+    ? new Set([...spec.ladder.backbone, ...fixedShunts(spec.ladder)].map(part => part.ref))
     : new Set([role.resistor, role.capacitor]);
   const byInput = (a, b) => Number(b.from === role.input) - Number(a.from === role.input);
   const tieBreak = (a, b) => a.id.localeCompare(b.id, "en", { numeric: true });
@@ -131,7 +132,7 @@ export async function reduceProject(body, work, propose, choose) {
         current = result;
       }
       steps.push({
-        ...(ranking?{ranking}:{}),
+        ...(ranking?{ranking}:{}), ...(result.response?{response:result.response}:{}),
         ref, decision: retained ? "accepted" : "rejected", db: result.db, delta, sweep, ...(phase?{phase}:{}),
         ...(result.checks ? { checks: result.checks, acceptance } : {}),
         reason: retained ? "验收结果保留，整段扫频都在容差内" :

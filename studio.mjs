@@ -1,3 +1,4 @@
+import { stageMap } from "./ladder.mjs";
 import { readUpload } from "./native-rc.mjs";
 import { validateMeasurement } from "./acceptance.mjs";
 import { buildDemo } from "./demo.mjs";
@@ -164,7 +165,7 @@ export async function handle(req, res) {
       return json(res,200,{configured:true});
     }
     const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
-    if (req.method==="GET" && ["/phase-guard.cir","/three-stage.cir"].includes(route))
+    if (req.method==="GET" && ["/phase-guard.cir","/three-stage.cir","/bandpass.cir"].includes(route))
       return send(res,200,readFileSync(join(root,"examples/native-rc",route.slice(1))),{"Content-Type":"text/plain; charset=utf-8"});
     if (req.method === "POST" && (route === "/api/run" || route==="/api/inspect" || createMinimum)) {
       if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||
@@ -193,7 +194,7 @@ export async function handle(req, res) {
             Math.log10(1000/startHz)*pointsPerDecade:(1000-startHz)*(points-1)/(stopHz-startHz))));
           const hz=i===points-1?stopHz:pointsPerDecade?startHz*10**(i/pointsPerDecade):startHz+i*(stopHz-startHz)/(points-1);
           validateMeasurement({sweep,hz,minDb:-18,toleranceDb:0.1});
-          return json(res,200,{input:vin,output,sweep,hz,levels:spec.ladder.levels,parts:parts.length,
+          return json(res,200,{input:vin,output,sweep,hz,levels:spec.ladder.levels,stages:stageMap(spec.ladder),parts:parts.length,
             branches:spec.others.map(p=>p.id)});
         }
         if(Object.hasOwn(input,"upload") && (input.project!==undefined || input.caseId!==undefined ||
@@ -231,8 +232,9 @@ export async function handle(req, res) {
         active = false;
       }
     }
-    if (req.method==="GET" && ["/demo.html","/phase-demo.html","/compare-demo.html"].includes(route)) {
-      return send(res,200,buildDemo(route==="/compare-demo.html"?"series":route==="/phase-demo.html"?"phase-guard":"dual"),{"Content-Type":"text/html; charset=utf-8"});
+    const demos={"/demo.html":"dual","/phase-demo.html":"phase-guard","/compare-demo.html":"series","/band-demo.html":"bandpass"};
+    if (req.method==="GET" && Object.hasOwn(demos,route)) {
+      return send(res,200,buildDemo(demos[route]),{"Content-Type":"text/html; charset=utf-8"});
     }
     if (req.method === "GET" && Object.hasOwn(assets, route)) {
       const [file, type] = assets[route];

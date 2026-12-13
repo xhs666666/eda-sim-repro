@@ -319,3 +319,29 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
   #versions button { flex:1; padding-inline:6px; font-size:12px }
   #version-note { font-size:12px }
 }
+#stages { margin:1px 0 9px; padding:0; display:flex; gap:4px; list-style:none }
+#stages li { flex:1; text-align:center; font:11px/1.55 var(--mono); padding:4px; background:#f1f0ea; color:#625f56; border-radius:6px; overflow-wrap:anywhere }
+#stages strong { display:block; font:600 12px/1.6 -apple-system,sans-serif }
+#stages .high { color:#315769; background:#e6eff2 }
+#network .protected-return { fill:#e6eff2; stroke:none }
+#network .lock { color:#315769; stroke-width:2.2 }
+#network.four { min-width:610px }
+#response { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); grid-column:1/-1 }
+.response-head { display:flex; gap:6px 16px; flex-wrap:wrap; justify-content:space-between; align-items:center }
+#matrix-result { font-size:12px; color:var(--green) }
+#matrix-result::before { content:"✓ "; font-weight:600 }
+#band-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-block:9px }
+#band-metrics>* { border-radius:8px; background:var(--soft); text-align:left; padding:9px 12px; font-size:12px; color:var(--muted) }
+#band-metrics strong { display:block; font:500 15px/1.6 var(--mono); color:var(--ink); overflow-wrap:anywhere }
+#band-metrics button:hover:not(:disabled),#band-metrics button:focus-visible { background:#e2efe8 }
+#band-metrics button:not(:disabled)::after { content:"↗"; float:right; margin-top:-24px; color:var(--green) }
+#band-caption { font-size:12px; color:var(--muted) }
+@media(max-width:1080px) {
+  #band-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #band-metrics strong { font-size:13px }
+}
+@media(max-width:420px) {
+  #band-metrics button:not(:disabled)::after { display:none }
+  #band-metrics>* { padding:7px 8px }
+  #stages li { font-size:10px; padding:4px 1px }
+}
