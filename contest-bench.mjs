@@ -52,9 +52,11 @@ if (command === "prompt") {
   const root = resolve(target);
   mkdirSync(root);
   const results = [];
+  if(!parsed || Object.keys(parsed).sort().join()!=="A,B,C") throw Error("需要三组完整提议");
   for (const { label, id, expects } of fixtures) {
     const plan = parsed?.[label];
-    if (!Array.isArray(plan?.order) || typeof plan.reason !== "string" || !plan.order.length ||
+    if (!Array.isArray(plan?.order) || Object.keys(plan).sort().join()!=="order,reason" ||
+        typeof plan.reason !== "string" || !plan.reason.trim() || !plan.order.length ||
         !plan.order.every(ref => /^R\d{1,4}$/.test(ref))) {
       throw new Error(`案例 ${label} 计划格式错误`);
     }
@@ -62,8 +64,10 @@ if (command === "prompt") {
     const decision = report.steps.map(step => `${step.ref}:${step.decision}`);
     results.push({ label, id, order: plan.order, decision, expected: expects, passed: decision.join(",") === expects.join(",") });
   }
-  const tracked = ["contest-bench.mjs", "bench.schema.json", "cases.mjs", "reduce.mjs", "repro.mjs",
-    "project-source.mjs", "schematic.mjs", "sweep-check.mjs", "package-lock.json"];
+  const tracked = ["bench.schema.json", "package.json", "package-lock.json",
+    "contest-bench.mjs","cases.mjs","reduce.mjs","repro.mjs","project-source.mjs","schematic.mjs",
+    "sweep-check.mjs","acceptance.mjs","ladder.mjs","minimum.mjs","native-rc.mjs","native-wave.mjs",
+    "verify-handoff.mjs","branch-search.mjs","rc-response.mjs"];
   const build = createHash("sha256");
   for (const name of tracked) {
     const file = readFileSync(fileURLToPath(new URL(name, import.meta.url)));

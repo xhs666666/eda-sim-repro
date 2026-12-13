@@ -5,14 +5,14 @@ import {runInNewContext} from "node:vm";
 import {unzipSync} from "fflate";
 import {buildDemo} from "./demo.mjs";
 
-for (const kind of ["dual","phase-guard","series","bandpass"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
-  const band=kind==="bandpass", phase=kind==="phase-guard", pair=kind==="series";
+for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
+  const band=kind==="bandpass"||kind==="analysis", phase=kind==="phase-guard", pair=kind==="series";
   const html=buildDemo(kind);
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/<script[^>]*src=|<link[^>]*href=/);
   const text=html.match(/<script id="offline-payload" type="application\/json">([\s\S]+?)<\/script>/)[1];
   const {data}=JSON.parse(text);
-  const zip=readFileSync(band?"evidence/mixed-0100/series.zip":pair?"evidence/import-091/series.zip":phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
+  const zip=readFileSync(kind==="analysis"?"evidence/search-0110/series.zip":band?"evidence/mixed-0100/series.zip":pair?"evidence/import-091/series.zip":phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
   assert.deepEqual(Buffer.from(data["evidence.zip"],"base64"),zip);
   const evidence=unzipSync(zip);
   const project=unzipSync(Buffer.from(data["project.zip"],"base64"));
@@ -41,6 +41,20 @@ for (const kind of ["dual","phase-guard","series","bandpass"]) test(kind+" repla
   assert.equal(nodes.schematic.hidden,false);
   if(band) {
     assert.equal(nodes["part-count"].textContent,"16 → 11");
+    assert.equal(nodes.insight.hidden,kind!=="analysis");
+    const projectLink=nodes.download.href;
+    nodes["show-reason"].events.click();
+    assert.equal(nodes.work.hidden,true);
+    assert.match(nodes["impact-kicker"].textContent,/再删 R42/);
+    assert.match(nodes["impact-check"].textContent,/10 Hz.*通过变为超差.*-8\.2468 dB.*-6\.5030 dB/);
+    assert.equal(nodes["branch-options"].children.length,8);
+    assert.equal(nodes["model-list"].children.length,3);
+    nodes["inspect-net"].children.find(x=>x["data-part"]==="R11").events.click();
+    assert.match(nodes["impact-kicker"].textContent,/恢复 R11/);
+    assert.match(nodes["impact-evidence"].textContent,/输入电流/);
+    assert.equal(nodes.download.href,projectLink);
+    nodes["show-work"].events.click();
+    assert.equal(nodes.work.hidden,false);
     assert.equal(nodes.stages.children.length,4);
     assert.equal(nodes.stages.children[0].className,"high");
     assert.equal(nodes["band-peak"].textContent,"92.612 Hz");
@@ -54,6 +68,7 @@ for (const kind of ["dual","phase-guard","series","bandpass"]) test(kind+" repla
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(nodes["part-count"].textContent,"16 → 13");
     assert.equal(nodes["band-width"].textContent,"497.76 Hz");
+    assert.match(nodes["impact-kicker"].textContent,/再删 R42.*12 件/);
     assert.match(nodes["graph-note"].textContent,/0.0218°/);
     assert.equal(requests,0);
     return;

@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.10.0</small>
+      <strong>仿真复现工作台</strong><small>v0.11.0</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -176,7 +176,45 @@
         </dl>
       </section>
 
-      <div class="workspace">
+      <nav id="views" aria-label="查看复验结果" hidden>
+        <button type="button" id="show-work" aria-pressed="true">电路与扫频</button>
+        <button type="button" id="show-reason" aria-pressed="false">支路分析</button>
+        <small id="scope-count"></small>
+      </nav>
+      <section id="insight" aria-label="支路分析" hidden>
+        <div class="insight-board">
+          <div class="insight-plan">
+            <h2>哪些支路必须保留？</h2>
+            <p class="caption" id="insight-intro"></p>
+            <div id="branch-options" aria-label="选择要检查的支路"></div>
+            <div class="drawing" tabindex="0" aria-label="变更后的电路，可横向浏览">
+              <svg id="inspect-net" role="group"></svg>
+            </div>
+            <p class="caption" id="inspect-legend"></p>
+          </div>
+          <article id="impact" aria-live="polite">
+            <small id="impact-kicker"></small>
+            <h2 id="impact-title"></h2>
+            <p id="impact-check"></p>
+            <div id="impact-meters"></div>
+            <p id="impact-evidence"></p>
+          </article>
+        </div>
+        <div class="search-box">
+          <header><h2>同预算策略对照</h2><a id="search-json" download="branch-analysis.json">下载分析记录 ↓</a></header>
+          <p class="caption" id="budget-note"></p>
+          <div id="model-list"></div>
+          <details id="rounds">
+            <summary>查看每轮提议和实际判定</summary>
+            <div class="comparison-scroll"><table>
+              <thead><tr><th>策略</th><th>轮次</th><th>联合删除</th><th>预测风险</th><th>复算风险</th><th>判定</th></tr></thead>
+              <tbody id="round-data"></tbody>
+            </table></div>
+            <p class="caption">风险取增益差和相位差中较高的容差占比。拒绝项至少记为 1.25，最高记为 10。模型只提议，验收按实际扫频和各项判定执行。</p>
+          </details>
+        </div>
+      </section>
+      <div class="workspace" id="work">
         <section id="plot-panel" class="graph-panel" aria-labelledby="chart-heading">
           <header class="graph-heading">
             <div><h2 id="chart-heading">交流扫频</h2></div>

@@ -1,3 +1,4 @@
+import { analyze } from "./branch-search.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { compareSweeps,parseSweep } from "./sweep-check.mjs";
 import { rankMinima } from "./minimum.mjs";
@@ -57,6 +58,11 @@ export function networkFor(report) {
   for(const refs of net.open) {
     if(new Set(refs).size!==refs.length || refs.some(ref=>!removable.has(ref)))
       throw Error("试删记录与可断开的支路不一致");
+  }
+  if(report.minimum?.refs.length && report.measurement?.phaseToleranceDeg!==undefined) {
+    if(report.minimum.refs.length!==removable.size || report.minimum.refs.some(ref=>!removable.has(ref)))
+      throw Error("候选集合与工程不一致");
+    net.analysis=analyze(report.minimum,report.accepted);
   }
   return net;
 }

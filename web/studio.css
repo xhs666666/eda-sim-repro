@@ -116,13 +116,13 @@ canvas,.empty { position:absolute; inset:0; width:100%; height:100% }
 .cursor { display:block; font:12px/1.7 var(--mono); margin-top:10px; overflow-wrap:anywhere }
 #schematic { flex:1; display:flex; flex-direction:column; margin-top:14px }
 .drawing { display:grid; align-items:center; overflow:auto; background:radial-gradient(#e6e2d8 .8px,transparent .9px) 0 0/13px 13px; flex:1; min-height:260px; border-radius:10px; background-color:#faf9f4 }
-#network { width:100%; height:auto; max-height:342px; color:#394d4d; stroke-width:1.8 }
-#network text { font:600 15px var(--mono); text-anchor:middle; fill:currentColor; stroke:none }
-#network circle { fill:currentColor }
-#network .value { font:12px var(--mono) }
-#network .net { fill:var(--green) }
-#network .open { color:#a29a8d; stroke-dasharray:4 3 }
-#network .cross { stroke:var(--rust); stroke-width:3 }
+:is(#network,#inspect-net) { width:100%; height:auto; max-height:342px; color:#394d4d; stroke-width:1.8 }
+:is(#network,#inspect-net) text { font:600 15px var(--mono); text-anchor:middle; fill:currentColor; stroke:none }
+:is(#network,#inspect-net) circle { fill:currentColor }
+:is(#network,#inspect-net) .value { font:12px var(--mono) }
+:is(#network,#inspect-net) .net { fill:var(--green) }
+:is(#network,#inspect-net) .open { color:#a29a8d; stroke-dasharray:4 3 }
+:is(#network,#inspect-net) .cross { stroke:var(--rust); stroke-width:3 }
 #network-note { margin-top:14px }
 .workspace .trace-panel { display:flex; flex-direction:column; padding:20px 14px 15px }
 .workspace .trace-heading { padding:0 4px 13px; border-bottom:1px solid var(--line) }
@@ -222,17 +222,17 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
 
 /* Linked schematic and sweep */
 #network-path { font:12px/1.65 var(--mono); color:var(--green); margin-bottom:9px }
-#network .branch { cursor:pointer; outline:none }
-#network .branch rect { fill:#e2efeac9; stroke:none }
-#network .branch.inspecting rect { fill:#fae5d8; stroke:#cf8867; stroke-width:1 }
-#network .branch:hover rect,#network .branch:focus-visible rect { stroke:var(--rust); stroke-width:2 }
-#network text.open { fill:#83543d }
-#network.filter { min-width:512px }
-#network.long { min-width:548px }
-#network.long text { font-size:18px }
-#network.long .value { font-size:15px }
+:is(#network,#inspect-net) .branch { cursor:pointer; outline:none }
+:is(#network,#inspect-net) .branch rect { fill:#e2efeac9; stroke:none }
+:is(#network,#inspect-net) .branch.inspecting rect { fill:#fae5d8; stroke:#cf8867; stroke-width:1 }
+:is(#network,#inspect-net) .branch:hover rect,:is(#network,#inspect-net) .branch:focus-visible rect { stroke:var(--rust); stroke-width:2 }
+:is(#network,#inspect-net) text.open { fill:#83543d }
+:is(#network,#inspect-net).filter { min-width:512px }
+:is(#network,#inspect-net).long { min-width:548px }
+:is(#network,#inspect-net).long text { font-size:18px }
+:is(#network,#inspect-net).long .value { font-size:15px }
 .drawing { grid-template-columns:minmax(0,1fr); grid-template-rows:max-content; align-content:safe center }
-#network.short { min-width:320px }
+:is(#network,#inspect-net).short { min-width:320px }
 .drawing:has(.long) { min-height:165px }
 .drawing:has(.filter) { min-height:240px }
 .drawing:has(.short) { min-height:248px }
@@ -269,7 +269,7 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
   .presenting #schematic { flex:none }
   .presenting .drawing { flex:none }
   .presenting .drawing:has(.long) { min-height:165px }
-  .presenting #network { max-height:248px }
+  .presenting :is(#network,#inspect-net) { max-height:248px }
   .presenting .chart-frame { min-height:185px }
 }
 @media(max-width:580px) {
@@ -288,7 +288,7 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
 @media(max-width:625px) {
   #schematic:has(.long,.filter) #network-path::after { content:"　左右滑动查看"; font:11px -apple-system,sans-serif; color:var(--muted) }
 }
-#network.medium { min-width:430px }
+:is(#network,#inspect-net).medium { min-width:430px }
 .drawing:has(.medium) { min-height:212px }
 
 /* Local AC file inspection */
@@ -323,9 +323,9 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
 #stages li { flex:1; text-align:center; font:11px/1.55 var(--mono); padding:4px; background:#f1f0ea; color:#625f56; border-radius:6px; overflow-wrap:anywhere }
 #stages strong { display:block; font:600 12px/1.6 -apple-system,sans-serif }
 #stages .high { color:#315769; background:#e6eff2 }
-#network .protected-return { fill:#e6eff2; stroke:none }
-#network .lock { color:#315769; stroke-width:2.2 }
-#network.four { min-width:610px }
+:is(#network,#inspect-net) .protected-return { fill:#e6eff2; stroke:none }
+:is(#network,#inspect-net) .lock { color:#315769; stroke-width:2.2 }
+:is(#network,#inspect-net).four { min-width:610px }
 #response { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); grid-column:1/-1 }
 .response-head { display:flex; gap:6px 16px; flex-wrap:wrap; justify-content:space-between; align-items:center }
 #matrix-result { font-size:12px; color:var(--green) }
@@ -344,4 +344,68 @@ footer { padding:10px 0 26px; color:var(--muted); font-size:12px }
   #band-metrics button:not(:disabled)::after { display:none }
   #band-metrics>* { padding:7px 8px }
   #stages li { font-size:10px; padding:4px 1px }
+}
+
+/* Branch review */
+#views { display:flex; gap:22px; align-items:center; border-bottom:1px solid var(--line); flex-wrap:wrap; row-gap:5px }
+#views button { padding:2px 1px 10px; color:var(--muted); border-bottom:2px solid transparent }
+#views button[aria-pressed=true] { color:var(--rust); border-color:currentColor; font-weight:600 }
+#views small { margin:0 0 9px auto; color:var(--green); font-variant-numeric:tabular-nums }
+#insight { display:grid; gap:15px; grid-template-columns:minmax(0,1fr); container-type:inline-size }
+.insight-board,.search-box { border:1px solid var(--line); background:var(--panel); border-radius:16px; overflow:hidden }
+.insight-board { display:grid; grid-template-columns:minmax(0,1fr) minmax(296px,29%) }
+.insight-plan,.search-box,#impact { padding:22px 24px; min-width:0 }
+.insight-plan h2,#impact h2 { font:700 22px/1.4 var(--serif) }
+#branch-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); gap:5px; margin:17px 0 12px }
+#branch-options button { font:600 14px/1.3 var(--mono); padding:8px 4px 6px; background:#f1f5ef; border:1px solid transparent; border-radius:8px; color:var(--green) }
+#branch-options span { display:block; font:12px/1.6 -apple-system,sans-serif }
+#branch-options .required { color:#914521; background:#fbefe5 }
+#branch-options .conditional { color:#465a75; background:#edf1f7 }
+#branch-options button:hover { border-color:currentColor }
+#branch-options button[aria-pressed=true] { background:var(--ink); color:white }
+#inspect-legend { font-size:12px; margin-top:10px }
+#impact { background:#eff5ef; border-left:1px solid var(--line); display:flex; flex-direction:column; justify-content:center; gap:12px; --accent:var(--green) }
+#impact.blocked { background:#fcf4ec; --accent:var(--rust) }
+#impact-kicker { font-weight:600; letter-spacing:.05em; color:var(--accent) }
+#impact h2 { color:var(--accent) }
+#impact-check { line-height:1.8; font-size:14px }
+#impact-evidence { border-top:1px solid #302e2924; padding-top:13px; color:#635c52; font-size:13px }
+#impact-meters>div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin:5px 0 13px; font-size:12px }
+#impact-meters strong { font:500 13px/1.4 var(--mono) }
+#impact-meters progress { height:6px; width:100%; appearance:none; border:none; background:#302e2914; border-radius:8px; overflow:hidden; --bar:var(--green) }
+#impact-meters .over progress { --bar:var(--rust) }
+#impact-meters progress::-webkit-progress-bar { background:transparent }
+#impact-meters progress::-webkit-progress-value { background:var(--bar) }
+#impact-meters progress::-moz-progress-bar { background:var(--bar) }
+.search-box header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+#search-json { font-size:12px }
+#model-list { display:grid; grid-template-columns:repeat(3,1fr); padding:16px 0; gap:10px }
+#model-list>div+div { border-left:1px solid var(--line); padding-left:18px }
+#model-list strong { font:600 21px/1.7 var(--mono); display:inline-block; margin-right:10px; color:var(--green) }
+#model-list small { display:inline-block; font-size:12px; color:var(--muted) }
+#rounds { border-top:1px solid var(--line); padding-top:12px; font-size:13px }
+@container (max-width:970px) {
+  .insight-board { grid-template-columns:minmax(0,1fr) }
+  #impact { border:0; border-top:1px solid var(--line); gap:8px }
+  #impact-meters { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+}
+@container (max-width:610px) {
+  .insight-plan,.search-box,#impact { padding:16px }
+  .insight-plan h2,#impact h2 { font-size:19px }
+  #branch-options { grid-template-columns:repeat(4,1fr) }
+  #model-list { grid-template-columns:1fr; gap:0; padding:9px 0 }
+  #model-list>div,#model-list>div+div { display:flex; align-items:center; flex-wrap:wrap; gap:7px; border:0; padding:5px 0 }
+  #model-list strong { font-size:15px; margin:0 0 0 auto }
+  #model-list small { font-size:11px }
+  #impact-meters { grid-template-columns:1fr; gap:0 }
+  #impact-meters>div { margin:5px 0 }
+}
+@media(max-width:480px) {
+  #views { gap:12px; font-size:13px }
+  #views small { font-size:11px }
+}
+
+.explaining #checks-panel,.explaining #screen-panel { display:none }
+@container (min-width:611px) and (max-width:680px) {
+  #branch-options { grid-template-columns:repeat(4,1fr) }
 }

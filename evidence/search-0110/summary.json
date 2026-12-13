@@ -1,0 +1,637 @@
+{
+  "version": "0.11.0",
+  "liveCalls": 0,
+  "promptSha256": "277a4386b6feeae10d60b47a3250819342c0f251fe318f69411f64b66d4f0465",
+  "replay": [
+    {
+      "mode": "historical-replay",
+      "identity": {
+        "vendor": "OpenAI",
+        "model": "gpt-6.2-sol",
+        "host": "codex-cli 0.158.0"
+      },
+      "replySha256": "e945a1004e1651317a57f9080c6fc16f17600c8ae9d994a03dde886298113fa1",
+      "historicalBuild": "bb0ba32daec98039e6849dec58259d9798e31be78d4ddf9767fed1a825aef93f",
+      "buildSha256": "d056499a509421fdf583565389325b3b44dc8996350e291e7f62649c1466e5d3",
+      "passed": true,
+      "results": [
+        {
+          "label": "A",
+          "id": "mixed-branches",
+          "order": [
+            "R2",
+            "R3"
+          ],
+          "decision": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "expected": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "B",
+          "id": "band-drift",
+          "order": [
+            "R2"
+          ],
+          "decision": [
+            "R2:rejected"
+          ],
+          "expected": [
+            "R2:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "C",
+          "id": "lost-measurement",
+          "order": [
+            "R1"
+          ],
+          "decision": [
+            "R1:protected"
+          ],
+          "expected": [
+            "R1:protected"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "mode": "historical-replay",
+      "identity": {
+        "vendor": "Alibaba Cloud",
+        "model": "qwen2.5:7b",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "doneReason": "stop",
+        "outputTokens": 129
+      },
+      "replySha256": "e09f84f701a8d649c4e839df06a5a4079669ccc14d69d2ff319039a897317ef1",
+      "historicalBuild": "bb0ba32daec98039e6849dec58259d9798e31be78d4ddf9767fed1a825aef93f",
+      "buildSha256": "d056499a509421fdf583565389325b3b44dc8996350e291e7f62649c1466e5d3",
+      "passed": true,
+      "results": [
+        {
+          "label": "A",
+          "id": "mixed-branches",
+          "order": [
+            "R2",
+            "R3"
+          ],
+          "decision": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "expected": [
+            "R2:accepted",
+            "R3:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "B",
+          "id": "band-drift",
+          "order": [
+            "R2"
+          ],
+          "decision": [
+            "R2:rejected"
+          ],
+          "expected": [
+            "R2:rejected"
+          ],
+          "passed": true
+        },
+        {
+          "label": "C",
+          "id": "lost-measurement",
+          "order": [
+            "R1"
+          ],
+          "decision": [
+            "R1:protected"
+          ],
+          "expected": [
+            "R1:protected"
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "sourceSha256": "ab65da7c41f4d28ef6c25dd3d3c575127f4690acbca2fb50b699cc1b96df1105",
+  "project": "trial-1/trial-1.eprj3",
+  "baseline": {
+    "db": -10.011571403996907,
+    "failed": true,
+    "passives": 16
+  },
+  "handoff": {
+    "db": -10.005511919728116,
+    "failed": true,
+    "passives": 11
+  },
+  "verified": true,
+  "checks": [
+    {
+      "id": "primary",
+      "label": "主验收频点",
+      "kind": "gain",
+      "hz": 1000,
+      "minDb": -9,
+      "db": -10.005511919728116,
+      "status": "fail"
+    },
+    {
+      "id": "lower",
+      "kind": "gain",
+      "label": "低频抑制",
+      "hz": 10,
+      "maxDb": -7,
+      "db": -8.246813025746295,
+      "status": "pass"
+    },
+    {
+      "id": "center",
+      "kind": "gain",
+      "label": "通带增益",
+      "hz": 100,
+      "minDb": -3,
+      "db": -2.4821200178389478,
+      "status": "pass"
+    },
+    {
+      "id": "upper",
+      "kind": "gain",
+      "label": "高频抑制",
+      "hz": 10000,
+      "maxDb": -45,
+      "db": -49.31073226565418,
+      "status": "pass"
+    }
+  ],
+  "sweep": {
+    "maxDeviationDb": 0.04390685545592632,
+    "atHz": 1,
+    "samples": 301,
+    "toleranceDb": 0.1,
+    "passed": true,
+    "phase": {
+      "delta": 0.09662566601843992,
+      "hz": 17.78279410038915,
+      "limit": 0.2,
+      "passed": true
+    },
+    "gainPassed": true
+  },
+  "branches": [
+    {
+      "ref": "R11",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R12",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R21",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R22",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    },
+    {
+      "ref": "R31",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R32",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    },
+    {
+      "ref": "R41",
+      "without": 16,
+      "flips": 0,
+      "kind": "free"
+    },
+    {
+      "ref": "R42",
+      "without": 0,
+      "flips": 32,
+      "kind": "required"
+    }
+  ],
+  "counter": {
+    "removed": [
+      "R11",
+      "R12",
+      "R21",
+      "R31",
+      "R41",
+      "R42"
+    ],
+    "feasible": false,
+    "db": -9.684184895812733,
+    "maxDeviationDb": 2.0376693329411744,
+    "phase": {
+      "delta": 3.4145342479596366,
+      "hz": 17.78279410038915,
+      "limit": 0.2,
+      "passed": false
+    },
+    "atHz": 1,
+    "changed": [
+      "lower"
+    ],
+    "checks": [
+      {
+        "id": "primary",
+        "status": "fail",
+        "db": -9.684184895812733
+      },
+      {
+        "id": "lower",
+        "status": "fail",
+        "db": -6.502975765256118
+      },
+      {
+        "id": "center",
+        "status": "pass",
+        "db": -1.438034128550572
+      },
+      {
+        "id": "upper",
+        "status": "pass",
+        "db": -49.29761801830939
+      }
+    ]
+  },
+  "comparison": [
+    {
+      "id": "greedy",
+      "queries": 9,
+      "firstHit": 9,
+      "retained": 11,
+      "gap": 0
+    },
+    {
+      "id": "linear",
+      "queries": 11,
+      "firstHit": 9,
+      "retained": 11,
+      "gap": 0
+    },
+    {
+      "id": "pairwise",
+      "queries": 11,
+      "firstHit": 9,
+      "retained": 11,
+      "gap": 0
+    }
+  ],
+  "search": {
+    "format": "rc-search/1",
+    "unique": 11,
+    "singles": 8,
+    "models": [
+      {
+        "id": "greedy",
+        "rounds": [
+          {
+            "round": 1,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R31",
+              "R41"
+            ],
+            "score": null,
+            "risk": 0.48312833,
+            "feasible": true
+          }
+        ],
+        "queries": 9,
+        "removed": [
+          "R11",
+          "R12",
+          "R21",
+          "R31",
+          "R41"
+        ]
+      },
+      {
+        "id": "linear",
+        "rounds": [
+          {
+            "round": 1,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R31",
+              "R41"
+            ],
+            "score": 0.509071057,
+            "risk": 0.48312833,
+            "feasible": true
+          },
+          {
+            "round": 2,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R31",
+              "R32",
+              "R41"
+            ],
+            "score": 5.5853,
+            "risk": 5.61628481,
+            "feasible": false
+          },
+          {
+            "round": 3,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R22",
+              "R31",
+              "R41"
+            ],
+            "score": 8.407591228,
+            "risk": 8.439626261,
+            "feasible": false
+          }
+        ],
+        "queries": 11,
+        "removed": [
+          "R11",
+          "R12",
+          "R21",
+          "R31",
+          "R41"
+        ]
+      },
+      {
+        "id": "pairwise",
+        "rounds": [
+          {
+            "round": 1,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R31",
+              "R41"
+            ],
+            "score": 0.509071057,
+            "risk": 0.48312833,
+            "feasible": true
+          },
+          {
+            "round": 2,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R31",
+              "R32",
+              "R41"
+            ],
+            "score": 5.580975202,
+            "risk": 5.61628481,
+            "feasible": false
+          },
+          {
+            "round": 3,
+            "removed": [
+              "R11",
+              "R12",
+              "R21",
+              "R22",
+              "R31",
+              "R41"
+            ],
+            "score": 8.394158166,
+            "risk": 8.439626261,
+            "feasible": false
+          }
+        ],
+        "queries": 11,
+        "removed": [
+          "R11",
+          "R12",
+          "R21",
+          "R31",
+          "R41"
+        ]
+      }
+    ]
+  },
+  "secondary": {
+    "comparison": [
+      {
+        "id": "greedy",
+        "queries": 11,
+        "firstHit": 11,
+        "retained": 10,
+        "gap": 0
+      },
+      {
+        "id": "linear",
+        "queries": 11,
+        "firstHit": 9,
+        "retained": 10,
+        "gap": 0
+      },
+      {
+        "id": "pairwise",
+        "queries": 11,
+        "firstHit": 9,
+        "retained": 10,
+        "gap": 0
+      }
+    ],
+    "search": {
+      "format": "rc-search/1",
+      "unique": 12,
+      "singles": 8,
+      "models": [
+        {
+          "id": "greedy",
+          "rounds": [
+            {
+              "round": 1,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R32",
+                "R41"
+              ],
+              "score": null,
+              "risk": 1.899106553,
+              "feasible": false
+            },
+            {
+              "round": 2,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R41"
+              ],
+              "score": null,
+              "risk": 1.25,
+              "feasible": false
+            },
+            {
+              "round": 3,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31"
+              ],
+              "score": null,
+              "risk": 0.546015823,
+              "feasible": true
+            }
+          ],
+          "queries": 11,
+          "removed": [
+            "R11",
+            "R12",
+            "R21",
+            "R31"
+          ]
+        },
+        {
+          "id": "linear",
+          "rounds": [
+            {
+              "round": 1,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31"
+              ],
+              "score": 0.557770055,
+              "risk": 0.546015823,
+              "feasible": true
+            },
+            {
+              "round": 2,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R41"
+              ],
+              "score": 1.035143197,
+              "risk": 1.25,
+              "feasible": false
+            },
+            {
+              "round": 3,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R32"
+              ],
+              "score": 1.471246838,
+              "risk": 1.409706393,
+              "feasible": false
+            }
+          ],
+          "queries": 11,
+          "removed": [
+            "R11",
+            "R12",
+            "R21",
+            "R31"
+          ]
+        },
+        {
+          "id": "pairwise",
+          "rounds": [
+            {
+              "round": 1,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31"
+              ],
+              "score": 0.557770055,
+              "risk": 0.546015823,
+              "feasible": true
+            },
+            {
+              "round": 2,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R41"
+              ],
+              "score": 1.032792428,
+              "risk": 1.25,
+              "feasible": false
+            },
+            {
+              "round": 3,
+              "removed": [
+                "R11",
+                "R12",
+                "R21",
+                "R31",
+                "R32"
+              ],
+              "score": 1.407549523,
+              "risk": 1.409706393,
+              "feasible": false
+            }
+          ],
+          "queries": 11,
+          "removed": [
+            "R11",
+            "R12",
+            "R21",
+            "R31"
+          ]
+        }
+      ]
+    }
+  },
+  "total": 256,
+  "feasible": 32,
+  "batches": 20
+}

@@ -259,8 +259,8 @@ function branchTrials(ref) {
     ? step.removed.includes(ref) : (step.part??step.ref)===ref && step.decision!=="protected");
 }
 
-function drawNetwork(step) {
-  const svg=node("network"), network=active.network;
+function drawNetwork(step,inspect) {
+  const svg=node(inspect?"inspect-net":"network"), network=active.network;
   const removed=step?.removed??[];
   svg.replaceChildren();
   function draw(tag,attrs,text,parent=svg) {
@@ -293,7 +293,22 @@ function drawNetwork(step) {
       draw("rect",{x:-27,y:10,width:54,height:162,rx:8,class:"protected-return"},undefined,group);
       path("M9 26v-4a5 5 0 0 1 10 0v4m-12 0h14v11H7z","lock",group);
     }
-    if(trials.length) {
+    if(inspect && !part.fixed && network.analysis.branches.some(b=>b.ref===part.ref)) {
+      group.setAttribute("class","branch"+(part.ref===inspect?" inspecting":""));
+      group.setAttribute("role","button");
+      group.setAttribute("tabindex","0");
+      group.setAttribute("data-part",part.ref);
+      group.setAttribute("aria-label",description+"，检查 "+part.ref);
+      draw("rect",{x:-28,y:10,width:56,height:162,rx:8},undefined,group);
+      group.addEventListener("click",()=>explainBranch(part.ref));
+      group.addEventListener("keydown",event=>{
+        if(event.key==="Enter" || event.key===" ") {
+          event.preventDefault();
+          explainBranch(part.ref);
+          svg.querySelector('[data-part="'+part.ref+'"]')?.focus({preventScroll:true});
+        }
+      });
+    } else if(!inspect && trials.length) {
       interactive=true;
       if(trials.length>1) multiple=true;
       const selected=trials.includes(step);
@@ -388,6 +403,7 @@ function drawNetwork(step) {
     step?.decision==="protected"?"主通路受保护，未断开元件。":"原始连接，支路均连接。";
   const title=filter?"Sallen-Key 有源低通":network.series.length+" 级 RC · "+network.nodes.map(n=>n.net).join(" → ");
   svg.setAttribute("aria-label",title+"。"+note);
+  if(inspect) return;
   const hint=active.planSource==="exhaustive"?"":multiple?"点选带底色的支路回看，有多条记录时可重复点选。":"点选带底色的支路回看试删记录。";
   const locked=network.stages?.filter(s=>s.type==="high").map(s=>s.ground)??[];
   assign("network-note",note+(locked.length?"固定回流电阻 "+locked.join("、")+"。":"")+(interactive?hint:""));
@@ -704,6 +720,129 @@ function showScreening(step) {
     }
     return tr;
   }));
+}
+
+let analysisOpen=!!archive?.insight, analysisURL;
+const strategyNames={greedy:"单支路排序",linear:"线性岭回归",pairwise:"交互项岭回归"};
+function switchView(open) {
+  const enabled=!!active.network?.analysis;
+  node("views").hidden=!enabled;
+  analysisOpen=open && enabled;
+  node("show-work").setAttribute("aria-pressed",String(!analysisOpen));
+  node("show-reason").setAttribute("aria-pressed",String(analysisOpen));
+  node("insight").hidden=!analysisOpen;
+  node("work").hidden=analysisOpen;
+  node("results").classList.toggle("explaining",analysisOpen);
+  node("present").hidden=analysisOpen || !active.network;
+  if(!analysisOpen && picture) redraw();
+}
+node("show-work").addEventListener("click",()=>switchView(false));
+node("show-reason").addEventListener("click",()=>switchView(true));
+
+function explainBranch(ref) {
+  const {base,branches}=active.network.analysis, {subsets,total,measurement:m}=active.minimum;
+  const i=branches.findIndex(b=>b.ref===ref), b=branches[i];
+  const candidate=subsets[base^(1<<i)], restore=!!(base&(1<<i));
+  const action=(restore?"恢复 ":"再删 ")+ref;
+  for(const button of node("branch-options").children)
+    button.setAttribute("aria-pressed",String(button.dataset.ref===ref));
+  drawNetwork({removed:candidate.removed},ref);
+  const selected=node("inspect-net").querySelector(".inspecting");
+  if(selected) {
+    const pane=node("inspect-net").parentElement;
+    const rect=selected.getBoundingClientRect(), box=pane.getBoundingClientRect();
+    if(rect.right>box.right || rect.left<box.left) pane.scrollLeft+=(rect.left+rect.right-box.left-box.right)/2;
+  }
+  assign("inspect-legend","红叉表示断开。幅相偏差对照原始 "+active.baseline.parts.length+" 件版，工程下载仍为 "+active.finalPartCount+" 件版。");
+  const ok=candidate.feasible;
+  node("impact").classList.toggle("blocked",!ok);
+  assign("impact-kicker",action+"  /  "+(active.finalPartCount+(restore?1:-1))+" 件");
+  assign("impact-title",ok?"仍能复现原问题":"无法保持原验收结果");
+  const changes=candidate.changed.map(id=>{
+    const check=active.original.checks.find(c=>c.id===id);
+    const before=subsets[base].checks.find(c=>c.id===id);
+    const after=candidate.checks.find(c=>c.id===id);
+    const labels={pass:"通过",fail:"超差",invalid:"参考失效"};
+    return hz(check.hz)+" "+check.label+"从"+labels[before.status]+"变为"+labels[after.status]+
+      "（"+db(before.db,4)+" → "+db(after.db,4)+"）。";
+  });
+  if(!candidate.checks && (candidate.db<m.minDb)!==active.original.failed)
+    changes.push(hz(m.hz)+" 原有超差消失，增益变为 "+db(candidate.db,4)+"。");
+  if(candidate.maxDeviationDb>m.toleranceDb) changes.push(hz(candidate.atHz)+" 增益差超限。");
+  if(!candidate.phase.passed) changes.push(hz(candidate.phase.hz)+" 相位差超限。");
+  assign("impact-check",changes.join("") || "原有判定保持不变，整段扫频的幅相偏差均在容差内。");
+  const meters=[["最大增益差",candidate.maxDeviationDb,m.toleranceDb," dB"],["最大相位差",candidate.phase.delta,m.phaseToleranceDeg,"°"]];
+  node("impact-meters").replaceChildren(...meters.map(([name,value,limit,unit])=>{
+    const row=document.createElement("div"), title=document.createElement("span"),number=document.createElement("strong"),bar=document.createElement("progress");
+    title.textContent=name;
+    number.textContent=value.toFixed(5)+" / "+limit+unit;
+    bar.max=1;bar.value=limit?Math.min(1,value/limit):Number(value>0);
+    bar.setAttribute("aria-label",name+"占容差比例");
+    row.className=value>limit?"over":"";
+    row.append(title,number,bar);return row;
+  }));
+  const message=b.kind==="required"?"不含 "+ref+" 的 "+total/2+" 种组合全部被拒绝。":
+    b.kind==="free"?"逐对比较 "+total/2+" 组，单独切换 "+ref+" 从未改变复现判定。":
+    "有 "+b.without+" 种合格组合不含 "+ref+"。它能否删除取决于其他支路。";
+  const ideal=active.network.nodes[0].branches.some(p=>p.ref===ref);
+  assign("impact-evidence",message+(ideal?"理想源固定输入电压，输入电流未验收。":"仅适用于本次电路和验收条件。"));
+}
+
+function renderAnalysis() {
+  if(analysisURL) {URL.revokeObjectURL(analysisURL);analysisURL=undefined;}
+  switchView(analysisOpen);
+  const a=active.network?.analysis;
+  if(!a) return;
+  const {branches,base,search}=a,{total,feasible,subsets,minimumParts}=active.minimum;
+  assign("scope-count",feasible+" / "+total+" 种组合合格");
+  assign("insight-intro","以 "+active.finalPartCount+" 件版为起点，点选任一旁路，查看只改变这一处的结果。");
+  const kinds={required:"必留",conditional:"有条件",free:"可删"};
+  node("branch-options").replaceChildren(...branches.map(b=>{
+    const btn=document.createElement("button"),category=document.createElement("span");
+    btn.type="button";btn.dataset.ref=b.ref;btn.className=b.kind;
+    category.textContent=kinds[b.kind];
+    btn.append(b.ref,category);
+    btn.addEventListener("click",()=>explainBranch(b.ref));
+    return btn;
+  }));
+  const priority=i=>{
+    const s=subsets[base^(1<<i)];
+    return [s.feasible?0:1,s.changed.length,s.phase.delta];
+  };
+  const order=branches.map((_,i)=>i).sort((i,j)=>{
+    const x=priority(i),y=priority(j);
+    return y[0]-x[0] || y[1]-x[1] || y[2]-x[2];
+  });
+  explainBranch(branches[order[0]].ref);
+  const rows=[];
+  assign("budget-note",(archive?"归档数据逐轮回放":"本机逐轮仿真")+" · 每种策略先看 "+search.singles+
+    " 个单删结果，再提议最多 3 组。共查验 "+search.unique+" 种不同组合。完整核验仍覆盖 "+total+" 种。");
+  node("model-list").replaceChildren(...search.models.map(model=>{
+    const block=document.createElement("div"), name=document.createElement("h3"), value=document.createElement("strong"), detail=document.createElement("small");
+    const count=active.baseline.parts.length-model.removed.length;
+    name.textContent=strategyNames[model.id];
+    value.textContent=count+" 件";
+    const hit=model.rounds.find(t=>t.feasible && t.removed.length===model.removed.length);
+    const first=!model.removed.length?0:search.singles+(hit?.round??0);
+    detail.textContent="查 "+model.queries+" 组 · "+(count!==minimumParts?"多留 "+(count-minimumParts)+" 件":
+      first?"第 "+first+" 组达到最小":"原版已最小");
+    block.append(name,value,detail);
+    for(const trial of model.rounds) {
+      const row=document.createElement("tr");
+      for(const text of [name.textContent,trial.round,trial.removed.join("、"),trial.score?.toFixed(3)??"—",
+        trial.risk.toFixed(3),trial.feasible?"合格":"拒绝"]) {
+        const cell=document.createElement("td");cell.textContent=text;row.append(cell);
+      }
+      rows.push(row);
+    }
+    return block;
+  }));
+  node("rounds").open=false;node("rounds").hidden=!rows.length;
+  node("round-data").replaceChildren(...rows);
+  const record={mode:archive?"replay":"local",measurement:active.measurement,selected:active.accepted,
+    minimum:active.minimum,...a};
+  analysisURL=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:"application/json"}));
+  node("search-json").href=analysisURL;
 }
 
 function renderMinimum(minimum) {
@@ -1040,6 +1179,7 @@ function renderReport(preferredMode) {
   canvas.hidden = node("legend").hidden = node("chart-controls").hidden = node("chart-modes").hidden = node("candidate-csv").hidden = true;
   assign("chart-placeholder", "正在读取波形");
   node("chart-placeholder").hidden = false;
+  renderAnalysis();
   selectStep(retainedStep());
 }
 

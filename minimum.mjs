@@ -1,3 +1,4 @@
+import { search, deleted } from "./branch-search.mjs";
 import { solveAC } from "./repro.mjs";
 import { evaluateAcceptance, compareAcceptance, sweepSettings, acCommand } from "./acceptance.mjs";
 import { compareSweeps } from "./sweep-check.mjs";
@@ -37,7 +38,7 @@ export async function batch(spec, measurement, sets) {
   }));
 }
 
-export async function auditMinimum(project, measurement, removed, original, selected) {
+export async function auditMinimum(project, measurement, removed, original, selected, learn=false) {
   const {spec, parts} = project;
   const refs = spec.ladder.resistors.map(p => p.ref).sort();
   const before = evaluateAcceptance(original,measurement);
@@ -51,9 +52,10 @@ export async function auditMinimum(project, measurement, removed, original, sele
   const subsets = [];
   const chosen = [...removed].sort().join(",");
   const batchSize = 16;
-  for (let offset = 0; offset < total; offset += batchSize) {
-    const sets = Array.from({ length:Math.min(batchSize,total-offset) }, (_,i) =>
-      refs.filter((_,bit) => (offset+i) & (1 << bit)));
+  let batches=0, strategy;
+  async function measure(masks) {
+    batches++;
+    const sets=masks.map(mask=>deleted(refs,mask));
     const waves = await batch(spec,measurement,sets);
     for (const [i,drop] of sets.entries()) {
       const rows = waves[i];
@@ -65,20 +67,29 @@ export async function auditMinimum(project, measurement, removed, original, sele
       if (witness && (!feasible || !compareSweeps(witness,rows,1e-8,sweep.phase?1e-8:undefined).passed)) {
         throw new Error("组合复算与单独复算不符，无法确认最小规模");
       }
-      subsets.push({
+      subsets[masks[i]]={
         removed:drop, feasible, db:after.db, maxDeviationDb:sweep.maxDeviationDb,
         ...(sweep.phase?{phase:sweep.phase}:{}),
         atHz:sweep.atHz, changed:acceptance.changes.map(c=>c.id),
         ...(after.checks ? { checks:after.checks.map(({id,status,db})=>({id,status,db})) } : {}),
-      });
+      };
     }
+    return masks.map(mask=>subsets[mask]);
   }
+  if(learn && refs.length && measurement.phaseToleranceDeg!==undefined) {
+    const engine=search(refs,measurement);
+    let step=engine.next();
+    while(!step.done) step=engine.next(await measure(step.value));
+    strategy=step.value;
+  }
+  const pending=Array.from({length:total},(_,i)=>i).filter(mask=>!subsets[mask]);
+  for(let start=0;start<pending.length;start+=batchSize) await measure(pending.slice(start,start+batchSize));
   if (!project.unchanged()) throw new Error("组合复算期间工程发生变化");
   const valid = subsets.filter(c=>c.feasible);
   const maximum = Math.max(...valid.map(c=>c.removed.length));
   return {
     format:"rc-shunt-minimum/1", source:project.stamp, measurement, refs,
-    total, batches:Math.ceil(total/batchSize), feasible:valid.length, samples:original.length,
+    total, batches, ...(strategy?{strategy}:{}), feasible:valid.length, samples:original.length,
     minimumParts:parts.length-maximum, gap:maximum-removed.length,
     best:valid.filter(c=>c.removed.length===maximum).map(c=>c.removed), subsets,
   };

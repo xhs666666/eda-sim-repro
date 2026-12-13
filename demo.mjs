@@ -8,6 +8,8 @@ import { networkFor, minimumView } from "./network.mjs";
 // Only embed the audited public fixture. Never include a user's most recent Studio run.
 const source = path => readFileSync(new URL(path,import.meta.url));
 const fixtures={
+  analysisMinimum:["search-0110/compact","60f226d06b67d2dcebb1bf297abfd086ace03edebe9fb583d15dfcabadf07a2b"],
+  analysis:["search-0110/series","d2b00f6bc212310d8bcdea1aeea13b3929958d7fbeddad26e73cb0dbdf039dfb"],
   bandpass:["mixed-0100/series","245813d53d3d139a25fa9336cfa1dfdbc8d2bdf52f3e8777457d41b8b57e3bff"],
   bandMinimum:["mixed-0100/compact","1410f977604fb1e0b8109d0f3c0e7be36722c1c97ac7de5e2c51b8529e3bbcb2"],
   dual:["decision-082/dual-rc-review","f90e295aa8de75e3a8ee5aa63345f0764d9190e729cfec5997b8fad02de92392"],
@@ -27,15 +29,18 @@ function readFixture(kind) {
   for (const [key,bytes] of Object.entries(files)) {
     if (key==="result.json" || key.endsWith("-waveform.csv")) data[key]=Buffer.from(bytes).toString("utf8");
   }
-  if(kind==="compact" || kind==="bandMinimum") return {data,view:minimumView(report,file=>data[file])};
+  if(kind==="compact" || kind==="bandMinimum" || kind==="analysisMinimum") return {data,view:minimumView(report,file=>data[file])};
   return {data,network:networkFor(report)};
 }
 
 export function buildDemo(kind="dual") {
+  const insight=kind==="analysis";
+  if(insight) kind="bandpass";
   if(!["dual","phase-guard","series","bandpass"].includes(kind)) throw Error("未知回放样板");
-  const payload=readFixture(kind);
+  const payload=readFixture(insight?"analysis":kind);
+  if(insight) payload.insight=true;
   if(kind==="series") payload.compact=readFixture("compact");
-  if(kind==="bandpass") payload.compact=readFixture("bandMinimum");
+  if(kind==="bandpass") payload.compact=readFixture(insight?"analysisMinimum":"bandMinimum");
   const json=JSON.stringify(payload).replaceAll("<","\\u003c");
   const html=source("web/index.html").toString();
   const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
@@ -59,5 +64,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   writeFileSync(seriesTarget,buildDemo("series"));
   const bandTarget=resolve("runs/RC-0100-demo.html");
   writeFileSync(bandTarget,buildDemo("bandpass"));
-  console.log(target,phaseTarget,seriesTarget,bandTarget);
+  const analysis=resolve("runs/RC-0110-demo.html");
+  writeFileSync(analysis,buildDemo("analysis"));
+  console.log(analysis,target,phaseTarget,seriesTarget,bandTarget);
 }

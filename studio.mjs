@@ -232,7 +232,7 @@ export async function handle(req, res) {
         active = false;
       }
     }
-    const demos={"/demo.html":"dual","/phase-demo.html":"phase-guard","/compare-demo.html":"series","/band-demo.html":"bandpass"};
+    const demos={"/analysis-demo.html":"analysis","/demo.html":"dual","/phase-demo.html":"phase-guard","/compare-demo.html":"series","/band-demo.html":"bandpass"};
     if (req.method==="GET" && Object.hasOwn(demos,route)) {
       return send(res,200,buildDemo(demos[route]),{"Content-Type":"text/html; charset=utf-8"});
     }
