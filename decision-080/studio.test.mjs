@@ -37,7 +37,7 @@ async function exerciseUI(report,files) {
     replaceChildren(...items){this.items=items},addEventListener(k,fn){this.events[k]=fn}});
   const nodes=Object.fromEntries(Array.from(file('index.html').matchAll(/\bid="([^"]+)"/g),m=>[m[1],el()]));
   const form=nodes.configuration;
-  form.elements=Object.fromEntries(['source','caseId','project','minDb'].map(k=>[k,el()]));
+  form.elements=Object.fromEntries(['source','caseId','project','minDb','audit','autoMinimum'].map(k=>[k,el()]));
   form.elements.source.value='sample';
   form.elements.caseId.value=sample.caseId;
   form.requestSubmit=()=>{};
@@ -52,6 +52,7 @@ async function exerciseUI(report,files) {
   runInNewContext(file('studio.js'),ctx);
   const submit=submitter=>form.events.submit({preventDefault(){},submitter});
   assert.ok(nodes['model-control'].hidden && nodes['passive-settings'].disabled && !nodes['dual-control'].hidden);
+  assert.ok(nodes["auto-option"].hidden && form.elements.autoMinimum.disabled);
   await submit(nodes['run-dual']);
   assert.equal(payloads.length,0);
   await submit(nodes.run);

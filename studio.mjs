@@ -1,7 +1,7 @@
 import { readUpload } from "./native-rc.mjs";
 import { validateMeasurement } from "./acceptance.mjs";
 import { buildDemo } from "./demo.mjs";
-import { networkFor } from "./network.mjs";
+import { networkFor, minimumView } from "./network.mjs";
 import { live as dualProviders } from './decision-080/decision.mjs';
 import { run as runDecision, decisionFiles } from "./decision-080/cli.mjs";
 import { analyze } from "./active.mjs";
@@ -71,6 +71,13 @@ function sendZip(res, files, name) {
   });
 }
 
+function archiveName(report,kind) {
+  if(!report.waveformHeader || !Number.isInteger(report.finalPartCount))
+    return kind==="project"?"reproduction.zip":"reproduction-evidence.zip";
+  const method=report.planSource==="exhaustive"?"minimum":"trial";
+  return method+"-"+report.finalPartCount+"-parts-"+kind+".zip";
+}
+
 function artifact(res, id, file) {
   const root = join(runs, id);
   const comparisonPath = join(root, "comparison.json");
@@ -121,7 +128,7 @@ function artifact(res, id, file) {
       "manifest.json 供交接时核对文件字节。",
     ].join("\n") + "\n");
     files["manifest.json"] = buildEvidenceManifest(files);
-    return sendZip(res, files, "reproduction-evidence.zip");
+    return sendZip(res, files, archiveName(report,"evidence"));
   }
   if (file === "project.zip") {
     const report = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
@@ -134,7 +141,7 @@ function artifact(res, id, file) {
     if (!/^(original|trial-[1-6])\/(original|trial-[1-6])\.eprj3$/.test(report.selected)) {
       throw new Error("无法定位保存的工程");
     }
-    return sendZip(res, projectFiles(join(dir, dirname(report.selected)), "reproduction"), "reproduction.zip");
+    return sendZip(res, projectFiles(join(dir, dirname(report.selected)), "reproduction"), archiveName(report,"project"));
   }
   if (file === "model-input.txt" || (modelTurn.test(file) && file.endsWith(".txt"))) {
     return send(res, 200, readFileSync(join(dir, file)), { "Content-Type": "text/plain; charset=utf-8" });
@@ -157,8 +164,8 @@ export async function handle(req, res) {
       return json(res,200,{configured:true});
     }
     const createMinimum = route.match(/^\/api\/minimum\/([a-f0-9-]{36})$/);
-    if (req.method==="GET" && route==="/phase-guard.cir")
-      return send(res,200,readFileSync(join(root,"examples/native-rc/phase-guard.cir")),{"Content-Type":"text/plain; charset=utf-8"});
+    if (req.method==="GET" && ["/phase-guard.cir","/three-stage.cir"].includes(route))
+      return send(res,200,readFileSync(join(root,"examples/native-rc",route.slice(1))),{"Content-Type":"text/plain; charset=utf-8"});
     if (req.method === "POST" && (route === "/api/run" || route==="/api/inspect" || createMinimum)) {
       if ((req.headers.origin && req.headers.origin !== `http://${allowedHost}`) ||
           !req.headers["content-type"]?.startsWith("application/json")) {
@@ -174,7 +181,8 @@ export async function handle(req, res) {
           const strategy = existsSync(summary) ? JSON.parse(readFileSync(summary,"utf8")).outcomes.at(-1).strategy : "";
           if (!["","topology","heuristic","adaptive"].includes(strategy)) throw new Error("缺少策略记录");
           const {report} = await exportMinimum(join(source,strategy),join(runs,id));
-          return json(res,200,{id, finalParts:report.finalPartCount, selected:report.selected});
+          const view=minimumView(report,file=>readFileSync(join(runs,id,file),"utf8"));
+          return json(res,200,{id, finalParts:report.finalPartCount, selected:report.selected,view});
         }
         const input = await readInput(req);
         if (route==="/api/inspect") {
@@ -223,8 +231,8 @@ export async function handle(req, res) {
         active = false;
       }
     }
-    if (req.method==="GET" && ["/demo.html","/phase-demo.html"].includes(route)) {
-      return send(res,200,buildDemo(route==="/phase-demo.html"?"phase-guard":"dual"),{"Content-Type":"text/html; charset=utf-8"});
+    if (req.method==="GET" && ["/demo.html","/phase-demo.html","/compare-demo.html"].includes(route)) {
+      return send(res,200,buildDemo(route==="/compare-demo.html"?"series":route==="/phase-demo.html"?"phase-guard":"dual"),{"Content-Type":"text/html; charset=utf-8"});
     }
     if (req.method === "GET" && Object.hasOwn(assets, route)) {
       const [file, type] = assets[route];

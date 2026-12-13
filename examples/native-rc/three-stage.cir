@@ -1,0 +1,18 @@
+* Three-stage RC with eight shunts. AC gain checks at 100 Hz and 1 kHz.
+Vin VIN 0 DC 0 AC 1
+R1 VIN N1 10k
+R2 N1 N2 15k
+R3 N2 VOUT 22k
+R11 VIN 0 1meg
+R12 VIN 0 220k
+C1 N1 0 47n
+R21 N1 0 4.7meg
+R22 N1 0 1.2meg
+C2 N2 0 33n
+R31 N2 0 8.2meg
+R32 N2 0 3.3meg
+C3 VOUT 0 22n
+R41 VOUT 0 10meg
+R42 VOUT 0 220k
+.ac DEC 50 1 10000
+.end

@@ -5,20 +5,20 @@ import {runInNewContext} from "node:vm";
 import {unzipSync} from "fflate";
 import {buildDemo} from "./demo.mjs";
 
-for (const kind of ["dual","phase-guard"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
-  const phase=kind==="phase-guard";
+for (const kind of ["dual","phase-guard","series"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
+  const phase=kind==="phase-guard", pair=kind==="series";
   const html=buildDemo(kind);
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/<script[^>]*src=|<link[^>]*href=/);
   const text=html.match(/<script id="offline-payload" type="application\/json">([\s\S]+?)<\/script>/)[1];
   const {data}=JSON.parse(text);
-  const zip=readFileSync(phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
+  const zip=readFileSync(pair?"evidence/import-091/series.zip":phase?"evidence/import-090/phase-guard.zip":"evidence/decision-082/dual-rc-review.zip");
   assert.deepEqual(Buffer.from(data["evidence.zip"],"base64"),zip);
   const evidence=unzipSync(zip);
   const project=unzipSync(Buffer.from(data["project.zip"],"base64"));
   assert.equal(Object.keys(project).length,4);
   for(const [key,value] of Object.entries(project)) {
-    assert.ok(key.startsWith(phase?"trial-1/":"selected/"));
+    assert.ok(key.startsWith(pair?"trial-3/":phase?"trial-1/":"selected/"));
     assert.deepEqual(value,evidence[key]);
   }
   for (const key of Object.keys(evidence).filter(k=>k==="result.json"||k.endsWith("-waveform.csv")))
@@ -39,6 +39,36 @@ for (const kind of ["dual","phase-guard"]) test(kind+" replay uses only pinned e
   assert.equal(nodes.present["aria-pressed"],"true");
   assert.equal(nodes.chart.hidden,false);
   assert.equal(nodes.schematic.hidden,false);
+  if(pair) {
+    const {compact}=JSON.parse(text);
+    const compactZip=readFileSync("evidence/import-091/compact.zip");
+    assert.deepEqual(Buffer.from(compact.data["evidence.zip"],"base64"),compactZip);
+    const compactFiles=unzipSync(compactZip);
+    const compactProject=unzipSync(Buffer.from(compact.data["project.zip"],"base64"));
+    assert.equal(Object.keys(compactProject).length,4);
+    for(const [name,bytes] of Object.entries(compactProject)) assert.deepEqual(bytes,compactFiles[name]);
+    assert.match(nodes["version-note"].textContent,/54.6%/);
+    assert.equal(nodes["choice-rows"].children.length,3);
+    assert.equal(nodes["part-count"].textContent,"14 → 10");
+    assert.match(nodes["graph-note"].textContent,/0.1092°/);
+    const projectURL=nodes.download.href, evidenceURL=nodes["evidence-link"].href;
+    nodes["version-trial"].events.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(nodes["part-count"].textContent,"14 → 11");
+    assert.match(nodes["graph-note"].textContent,/0.0424°/);
+    assert.notEqual(nodes.download.href,projectURL);
+    assert.notEqual(nodes["evidence-link"].href,evidenceURL);
+    assert.equal(nodes["candidate-csv"].download,"trial-3-waveform.csv");
+    assert.equal(nodes["minimum-action"].hidden,true);
+    nodes["version-min"].events.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(nodes.download.href,projectURL);
+    assert.equal(nodes["evidence-link"].href,evidenceURL);
+    assert.equal(nodes["candidate-csv"].download,"trial-1-waveform.csv");
+    assert.match(nodes["graph-note"].textContent,/0.1092°/);
+    assert.equal(requests,0);
+    return;
+  }
   if(phase) {
     assert.match(nodes["graph-note"].textContent,/保留版.*R12/);
     assert.equal(nodes["screen-rows"].children.length,2);

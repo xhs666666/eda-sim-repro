@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { rankMinima } from "./minimum.mjs";
 import { readProject } from "./project-source.mjs";
 import { buildCircuit, simulate } from "./repro.mjs";
 import { verifyHandoff } from "./verify-handoff.mjs";
@@ -9,7 +10,8 @@ import { compareSweeps, readSweep, phaseHeader } from "./sweep-check.mjs";
 export async function exportMinimum(source, target) {
   const {minimum,source:origin} = await verifyHandoff(source, {audit:true});
   if (!minimum) throw new Error("原工程没有可复现的超差");
-  const {measurement, best:[accepted]} = minimum;
+  const {measurement} = minimum;
+  const {removed:accepted}=rankMinima(minimum)[0];
   const input = readProject(join(source,"original","original.eprj3"),measurement);
   if (input.stamp.schematic !== minimum.source.schematic || input.stamp.project !== minimum.source.project) {
     throw new Error("核验后的基线已变化");
@@ -25,7 +27,7 @@ export async function exportMinimum(source, target) {
   if (origin) copyFileSync(join(source,"source.cir"),join(target,"source.cir"));
   const report = {
     ...(measurement.phaseToleranceDeg===undefined?{}:{waveformHeader:phaseHeader}),
-    planSource:"exhaustive", source:origin ?? input.stamp, measurement, baseline, original, current,
+    planSource:"exhaustive", selectionRule:"lowest-peak-ratio", source:origin ?? input.stamp, measurement, baseline, original, current,
     accepted, selected:candidate.project, finalPartCount:candidate.parts.length,
   };
   const save = () => writeFileSync(join(target,"result.json"), JSON.stringify(report,null,2)+"\n");

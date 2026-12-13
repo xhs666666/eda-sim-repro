@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
+import { compareSweeps,parseSweep } from "./sweep-check.mjs";
+import { rankMinima } from "./minimum.mjs";
 import { identifyLadder } from "./ladder.mjs";
 import { passiveValue } from "./project-source.mjs";
 import { designFor } from "./active-project.mjs";
@@ -37,6 +39,7 @@ function rcNetwork(report) {
   const adopted=[];
   const open=dual ? report.history.flatMap(row=>row.trials.map(trial=>trial.removed)) :
     report.steps.map(step=>{
+      if(report.planSource==="exhaustive") return [...report.accepted];
       if(step.decision==="protected") return [...adopted];
       const attempted=[...adopted,step.ref];
       if(step.decision==="accepted") adopted.push(step.ref);
@@ -55,4 +58,23 @@ export function networkFor(report) {
       throw Error("试删记录与可断开的支路不一致");
   }
   return net;
+}
+
+// The joint removal is one independently simulated design, never an extra
+// greedy trial. Build the plotted deviations from the CSV the user receives.
+export function minimumView(report,read) {
+  const {measurement:m,accepted,minimum,current}=report;
+  if(report.planSource!=="exhaustive" || minimum?.gap!==0) throw Error("缺少最小规模复验");
+  const steps=[];
+  if(accepted.length) {
+    const waveform="trial-1-waveform.csv";
+    const {phase,gainPassed,...sweep}=compareSweeps(parseSweep(read("original-waveform.csv")),
+      parseSweep(read(waveform)),m.toleranceDb,m.phaseToleranceDeg);
+    if(!sweep.passed) throw Error("最小方案的实测波形超出容差");
+    if(phase) sweep.passed=gainPassed;
+    steps.push({ref:"联合删减",decision:"accepted",db:current.db,checks:current.checks,
+      sweep,phase,waveform,reason:"独立重建并复验，删去 "+accepted.join("、")});
+  }
+  const view={...report,steps,choices:rankMinima(minimum)};
+  return {...view,network:networkFor(view)};
 }

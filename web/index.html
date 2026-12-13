@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="brand">
       <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
-      <strong>仿真复现工作台</strong><small>v0.9.0</small>
+      <strong>仿真复现工作台</strong><small>v0.9.1</small>
     </div>
     <div class="header-side">
       <span class="runtime"><i></i>本机运行 <span>ngspice</span></span>
@@ -58,7 +58,10 @@
               <strong>选择或拖入 .cir 网表</strong>
               <small>自动识别端口与扫频 · 64 KiB 内</small>
             </div>
-            <button id="try-net" class="text-action" type="button">载入相位验收示例</button>
+            <div class="example-links">
+              <button id="try-three" class="text-action" type="button">三级精简示例</button>
+              <button id="try-net" class="text-action" type="button">载入相位验收示例</button>
+            </div>
             <div id="net-summary" hidden>
               <strong id="net-name"></strong>
               <p id="net-route"></p><p id="net-sweep"></p>
@@ -112,10 +115,11 @@
             </label>
           </details>
           <details class="order"><summary>指定试删顺序</summary>
-            <label class="field">元件位号 <input name="order" placeholder="R2, R3" autocomplete="off" spellcheck="false"><small>留空时按拓扑选择候选。</small></label>
+            <label class="field">元件位号 <input name="order" placeholder="R2, R3" autocomplete="off" spellcheck="false"><small>留空时使用当前策略。</small></label>
           </details>
           <label class="audit-option"><input type="checkbox" name="audit" checked>核对最小规模</label>
           <small class="audit-help">额外复算所有接地电阻组合，最多 256 组。原工程已达标时跳过。</small>
+          <label class="audit-option" id="auto-option" hidden><input name="autoMinimum" type="checkbox" checked>有更小方案时自动生成并复验</label>
           </fieldset>
         </fieldset>
         <button class="button secondary run-local" id="run" type="submit">运行本机复验</button>
@@ -153,6 +157,13 @@
       </header>
       <p id="result-notice" class="result-notice" role="status" hidden></p>
 
+      <section id="versions" aria-label="对照复验方案" hidden>
+        <div class="chart-modes" role="group" aria-label="查看和下载方案">
+          <button type="button" id="version-trial" aria-pressed="false">逐次试删</button>
+          <button type="button" id="version-min" aria-pressed="false">最小方案</button>
+        </div>
+        <p id="version-note" role="status"></p>
+      </section>
       <section id="summary" class="summary" aria-label="复验摘要" hidden>
         <div class="decision" id="decision">
           <strong id="verdict"></strong><small id="verdict-note"></small>
@@ -267,6 +278,14 @@
           <h2 id="minimum-title"></h2>
           <p id="minimum-description"></p>
           <p id="minimum-example"></p>
+          <div id="shortlist" hidden>
+            <h3>同规模方案比较</h3>
+            <p>将最大增益差与最大相位差分别除以对应容差，取较大的比例。占用越低，保留的余量越多。</p>
+            <div class="comparison-scroll" tabindex="0" aria-label="最小方案排序">
+              <table><thead><tr><th>删去的支路</th><th>最大增益差</th><th>最大相位差</th><th>容差占用</th></tr></thead>
+                <tbody id="choice-rows"></tbody></table>
+            </div>
+          </div>
           <div id="minimum-action" hidden>
             <button type="button" id="build-minimum" class="button secondary">生成并复验最小工程</button>
             <span id="build-progress" role="status"></span>

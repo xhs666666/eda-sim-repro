@@ -1,6 +1,6 @@
 import { transferPoints } from "./native-wave.mjs";
 import { readNative, matchNative } from "./native-rc.mjs";
-import { auditMinimum, screenBranches } from "./minimum.mjs";
+import { auditMinimum, screenBranches, rankMinima } from "./minimum.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -196,8 +196,13 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
     if (!sweep.passed || !compareAcceptance(before.evaluated, after.evaluated).passed) {
       throw new Error("选中工程无法在给定容差内复现原验收结果");
     }
-    const minimum = (audit || Object.hasOwn(report,"minimum")) && before.evaluated.failed
+    const exhaustive=report.planSource==="exhaustive";
+    const minimum = (audit || exhaustive || Object.hasOwn(report,"minimum")) && before.evaluated.failed
       ? await auditMinimum(baseline, measurement, removed, before.rows, after.rows) : undefined;
+    if(exhaustive && (!minimum || minimum.gap!==0 || report.steps!==undefined))
+      throw Error("独立枚举工程未达到最小规模或混入试删记录");
+    if (report.selectionRule!==undefined && (!exhaustive || report.selectionRule!=="lowest-peak-ratio" ||
+        !equal(removed,rankMinima(minimum)[0].removed))) throw Error("最小方案与容差占比排序不一致");
     if (Object.hasOwn(report,"minimum") && !equal(minimum,report.minimum)) {
       throw new Error("最小规模记录与重新枚举结果不一致");
     }

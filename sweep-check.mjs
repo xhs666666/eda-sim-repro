@@ -3,7 +3,11 @@ import { join } from "node:path";
 
 export const phaseHeader="frequency_hz,gain_db,phase_deg";
 export function readSweep(work, name) {
-  const [header, ...lines] = readFileSync(join(work, `${name}-waveform.csv`), "utf8").trimEnd().split(/\r?\n/);
+  return parseSweep(readFileSync(join(work, `${name}-waveform.csv`), "utf8"));
+}
+
+export function parseSweep(csv) {
+  const [header, ...lines] = csv.trimEnd().split(/\r?\n/);
   if (header !== phaseHeader && header !== "frequency_hz,gain_db") throw new Error("无法核验波形 CSV 的字段");
   return lines.map(line=>{
     const values=line.split(",");

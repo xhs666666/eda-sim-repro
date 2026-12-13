@@ -7,14 +7,14 @@ const replayButton = node("run-replay");
 const canvas = node("chart");
 const slider = node("cursor-position");
 const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
-const strategies = { sensitivity:"本机幅相预筛", model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
+const strategies = { exhaustive:"全组合独立复验", sensitivity:"本机幅相预筛", model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
 const palette = {
   original: "#315769", trial: "#cf5b34", delta: "#16776e", limit: "#be5833", text: "#716e65",
   grid: "#e9e6df", cursor: "#91897d", overflow: "#ffede2",
 };
 const frequencies = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
 const waveforms = new Map();
-let active, picture, chartRequest = 0, viewMode = "gain", index = 0;
+let pair, active, picture, chartRequest = 0, viewMode = "gain", index = 0;
 let plot, frameRequest;
 
 const db = (number, digits = 2) => Number.isFinite(number) ? number.toFixed(digits) + " dB" : "—";
@@ -23,15 +23,19 @@ const assign = (id, text) => { node(id).textContent = text; };
 const payload=node("offline-payload");
 const archive=payload?JSON.parse(payload.textContent):null;
 const downloads=new Map();
+function archivedData(runId) {
+  return runId==="compact" ? archive.compact.data : archive.data;
+}
 function artifact(runId,file) {
   if(!archive) return "/api/results/"+runId+"/"+file;
-  if(!downloads.has(file)) {
-    const zip=file.endsWith(".zip"), raw=archive.data[file];
+  const key=runId+"/"+file;
+  if(!downloads.has(key)) {
+    const zip=file.endsWith(".zip"), raw=archivedData(runId)[file];
     const bytes=zip?Uint8Array.from(atob(raw),c=>c.charCodeAt(0)):raw;
     const type=zip?"application/zip":file.endsWith(".csv")?"text/csv":"application/json";
-    downloads.set(file,URL.createObjectURL(new Blob([bytes],{type})));
+    downloads.set(key,URL.createObjectURL(new Blob([bytes],{type})));
   }
-  return downloads.get(file);
+  return downloads.get(key);
 }
 
 function status(message, error = false) {
@@ -47,7 +51,7 @@ function notice(message,audit=false) {
 
 function loadWaveform(runId, file, header) {
   if (!waveforms.has(file)) {
-    const source=archive ? Promise.resolve(archive.data[file]) : fetch(artifact(runId,file)).then(response=>{
+    const source=archive ? Promise.resolve(archivedData(runId)[file]) : fetch(artifact(runId,file)).then(response=>{
       if (!response.ok) throw new Error("波形文件读取失败，请重新选择该记录。");
       return response.text();
     });
@@ -223,7 +227,7 @@ const degrees = value => value.toFixed(4) + "°";
 const phaseDistance = (a,b) => Math.abs(((a-b+180)%360+360)%360-180);
 // Only allow navigation to an actual trial. Never start a simulation on a diagram click.
 function branchTrials(ref) {
-  return active.steps.filter(step=>active.network.kind==="active"
+  return active.steps.filter(step=>active.network.kind==="active" || active.planSource==="exhaustive"
     ? step.removed.includes(ref) : (step.part??step.ref)===ref && step.decision!=="protected");
 }
 
@@ -643,15 +647,30 @@ function renderMinimum(minimum) {
   if (!minimum) return;
   node("minimum-project").hidden = node("minimum-evidence").hidden = true;
   node("build-minimum").hidden = node("build-minimum").disabled = false;
-  node("minimum-action").hidden = minimum.gap === 0;
+  node("minimum-action").hidden = minimum.gap === 0 || !!pair;
   assign("build-progress","");
   const { gap, minimumParts, total, feasible, best, samples, subsets } = minimum;
   assign("minimum-title", "最少保留 " + minimumParts + " 件 · " +
     (gap ? "当前方案多留 " + gap + " 件" : "当前方案已达到最小规模"));
   assign("minimum-description", "固定主路与电容，核对 " + total + " 种接地电阻组合（含原版），" +
     feasible + " 种保持验收状态且 " + samples + " 点扫频均在容差内。组合复算单独计数。");
-  assign("minimum-example", best[0].length ? "最小方案之一可删除 " + best[0].join("、") +
-    "。下载的工程仍按本轮实际试删结果交付。" : "没有可以删除的接地电阻。");
+  const choice=pair?.compact.accepted ?? (gap ? best[0] : active.accepted);
+  assign("minimum-example", choice.length ? (pair?"最小方案删去 ":"最小方案之一可删除 ")+choice.join("、")+
+    (pair?"。工程和证据下载跟随上方所选方案。":"。上方下载对应本轮实际试删结果。") : "没有可以删除的接地电阻。");
+  node("shortlist").hidden=!pair || pair.compact.choices.length<2;
+  if(!node("shortlist").hidden) {
+    const byRef=new Map(pair.compact.minimum.subsets.map(row=>[row.removed.join(),row]));
+    node("choice-rows").replaceChildren(...pair.compact.choices.map(({removed,ratio},i)=>{
+      const item=byRef.get(removed.join()), row=document.createElement("tr");
+      for(const value of [(i?"":"推荐 · ")+removed.join("、"),db(item.maxDeviationDb,5),degrees(item.phase.delta)]) {
+        const cell=document.createElement("td");cell.textContent=value;row.append(cell);
+      }
+      const cell=document.createElement("td"), bar=document.createElement("meter");
+      bar.min=0;bar.max=1;bar.value=ratio;bar.setAttribute("aria-label","容差占用");
+      cell.append(bar,(ratio*100).toFixed(1)+"%");row.append(cell);
+      return row;
+    }));
+  }
   const names = new Map(active.original.checks?.map(c=>[c.id,c.label]));
   node("minimum").querySelector("details").open = false;
   node("minimum-rows").replaceChildren(...subsets.map(s => {
@@ -671,10 +690,45 @@ function renderMinimum(minimum) {
   }));
 }
 
-node("build-minimum").addEventListener("click", async () => {
-  const run = active;
+function displayVersion(kind) {
+  if(!pair || active===pair[kind]) return;
+  const previousMode=viewMode;
+  active=pair[kind];
+  renderReport(previousMode);
+}
+
+function showPair(trial,compact) {
+  pair={trial,compact:{...compact,title:trial.title}};
+  active=pair.compact;
+  renderReport();
+}
+node("version-trial").addEventListener("click",()=>displayVersion("trial"));
+node("version-min").addEventListener("click",()=>displayVersion("compact"));
+
+function versionSummary() {
+  node("versions").hidden=!pair;
+  if(!pair) return;
+  const {trial,compact}=pair, selected=active===compact;
+  assign("version-trial","逐次试删 · "+trial.finalPartCount+" 件");
+  assign("version-min","最小方案 · "+compact.finalPartCount+" 件");
+  node("version-trial").setAttribute("aria-pressed",String(!selected));
+  node("version-min").setAttribute("aria-pressed",String(selected));
+  const choices=compact.choices;
+  const explanation=selected ? (choices.length>1 ? choices.length+" 种最小方案中，容差占用最低 "+
+    (choices[0].ratio*100).toFixed(1)+"%" : "已独立复验唯一的最小方案") :
+    "已试删 "+trial.steps.length+" 次，比最小方案多 "+trial.minimum.gap+" 件";
+  assign("version-note",explanation+"。当前下载 "+active.finalPartCount+" 件版。");
+  if(archive) {
+    for(const [id,file] of [["download","project.zip"],["evidence-link","evidence.zip"],["report-link","result.json"]])
+      node(id).download=active.finalPartCount+"-parts-"+file;
+  }
+}
+
+async function buildMinimum(run,automatic=false) {
   node("build-minimum").disabled = true;
-  assign("build-progress","正在独立枚举、写盘和复算…");
+  const progress="试删后保留 "+run.finalPartCount+" 件，正在独立重建并复验 "+run.minimum.minimumParts+" 件方案…";
+  assign("build-progress",progress);
+  if(automatic) {notice(progress);status(progress)}
   try {
     const response = await fetch("/api/minimum/" + run.id, {
       method:"POST", headers:{"Content-Type":"application/json"}, body:"{}",
@@ -682,18 +736,35 @@ node("build-minimum").addEventListener("click", async () => {
     const data = await response.json();
     if (run !== active) return;
     if (!response.ok) throw new Error(data.error || "生成失败");
+    if(run.waveformHeader && data.view) {
+      showPair(run,{...data.view,id:data.id});
+      if(!automatic) {
+        node("versions").scrollIntoView({block:"center"});
+        notice("最小工程已独立复验，可切换两份方案。",true);
+      }
+      return true;
+    }
     for (const [id,file] of [["minimum-project","project.zip"],["minimum-evidence","evidence.zip"]]) {
       node(id).href = artifact(data.id,file);
       node(id).hidden = false;
     }
     node("build-minimum").hidden = true;
     assign("build-progress",data.finalParts + " 件方案复验通过，独立于上方试删结果。");
+    return true;
   } catch (error) {
-    if (run === active) assign("build-progress",error.message);
+    if (run === active) {
+      assign("build-progress",error.message);
+      if(automatic) {
+        const message="逐次试删已完成，最小工程生成失败。可在下方重试。"+error.message;
+        status(message,true);notice(message);
+      }
+    }
+    return false;
   } finally {
     if (run === active) node("build-minimum").disabled = false;
   }
-});
+}
+node("build-minimum").addEventListener("click",()=>buildMinimum(active));
 
 function decisionNotice(data) {
   const {oracle,gap,assessment} = data;
@@ -802,8 +873,9 @@ function activeReport(data) {
     finalPartCount:data.handoff.parts.length, steps};
 }
 
-function renderReport() {
+function renderReport(preferredMode) {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
+  versionSummary();
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
   assign("report-title", title + (replay ? " · 历史回放" : ""));
@@ -812,14 +884,14 @@ function renderReport() {
   const dual = active.format === "decision-080";
   const isFilter = active.format === "active-070";
   assign("trace-note","选择记录查看波形");
-  assign("trace-heading", isFilter ? "独立删减组合" : "试删记录");
-  const origin = archive ? (dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
+  assign("trace-heading", planSource==="exhaustive"?"组合复验":isFilter ? "独立删减组合" : "试删记录");
+  const origin = archive ? (pair?"三级 RC 离线对照":dual?"双规则离线回放":"幅相验收离线回放") : dual ? (active.mode==="live"?"双模型决策":"双规则离线试删") : isFilter ? "OPAx333 历史回放" : source.type === "spice-ac"
     ? "交流网表 · " + (measurement.sweep.scale === "dec" ? "对数" : "线性") + measurement.sweep.points + " 点"
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : dual ? " · " + steps.length + " 次试删" : steps.length ? " · " + strategies[planSource] : ""));
-  assign("baseline-value", db(original.db,dual?4:2));
-  assign("selected-value", db(current.db,dual?4:2));
+  assign("baseline-value", db(original.db,dual||active.waveformHeader?4:2));
+  assign("selected-value", db(current.db,dual||active.waveformHeader?4:2));
   assign("part-count", baseline.parts.length + " → " + finalPartCount);
   const decision = node("decision");
   decision.className = "decision" + (!original.failed ? " neutral" : accepted.length ? "" : " warning");
@@ -827,6 +899,7 @@ function renderReport() {
   assign("verdict-note", !original.failed ? "无需启动试删" : accepted.length ? "删去 " + accepted.join("、") + " 后仍可复现超限" :
     steps.length ? "本轮候选均未获接受" : "未识别到可试删支路");
 
+  if(planSource==="exhaustive") assign("verdict","最小方案复验通过");
   if (dual && (active.degraded || active.stop==="incomplete")) {
     decision.className = "decision warning";
     assign("verdict",active.stop==="incomplete"?"决策未完成":"模型响应不完整");
@@ -893,7 +966,7 @@ function renderReport() {
   picture = undefined;
   waveforms.clear();
   node("screen-panel").hidden=true;
-  viewMode = dual || active.waveformHeader ? "phase" : "gain";
+  viewMode = preferredMode ?? (dual || active.waveformHeader ? "phase" : "gain");
   node("schematic").hidden=true;
   node("chart-frame").hidden=false;
   node("step-reason").hidden=true;
@@ -927,7 +1000,7 @@ function resetUpload() {
   switchSource();
 }
 
-async function inspectFile(file) {
+async function inspectFile(file,example) {
   if(localButton.disabled || form.elements.source.value!=="import" || archive) return;
   resetUpload();
   const ticket=revision;
@@ -951,6 +1024,15 @@ async function inspectFile(file) {
     assign("net-sweep",info.parts+" 件 · "+info.branches.length+" 条旁路 · "+points+" 点，"+hz(startHz)+" – "+hz(stopHz));
     for(const k of ["input","output","hz"]) form.elements[k].value=info[k];
     for(const k of ["acceptance","order"]) form.elements[k].value="";
+    if(example) {
+      const three=example==="three-stage";
+      form.elements.minDb.value=three?"-30":"-18";
+      form.elements.toleranceDb.value="0.1";
+      form.elements.phaseLimit.value="0.2";
+      form.elements.acceptance.value=three?JSON.stringify({checks:[{id:"low",kind:"gain",label:"低频",hz:100,minDb:-4.88}]}):"";
+      for(const key of ["audit","screen","autoMinimum"]) form.elements[key].checked=true;
+      if(three) assign("net-sweep",node("net-sweep").textContent+" · 另验 100 Hz ≥ −4.88 dB");
+    }
     node("net-summary").hidden=false;
     assign("net-error","");
   } catch(error) {
@@ -961,15 +1043,23 @@ async function inspectFile(file) {
 }
 node("clear-net").addEventListener("click",()=>{resetUpload();status("已移除网表，请选择文件或填写路径。")});
 node("net-file").addEventListener("change",event=>inspectFile(event.target.files[0]));
-node("try-net").addEventListener("click",async()=>{
+async function loadExample(example) {
+  if(localButton.disabled || reading) return;
+  resetUpload();
   const ticket=revision;
+  reading=true;
+  assign("net-error","正在载入示例…");
+  const file=example+".cir";
   try {
-    const response=await fetch("/phase-guard.cir");
+    const response=await fetch("/"+file);
     if(!response.ok) throw Error("示例网表读取失败");
     const blob=await response.blob();
-    if(ticket===revision) await inspectFile(new File([blob],"phase-guard.cir"));
-  } catch(error) {assign("net-error",error.message)}
-});
+    if(ticket===revision) await inspectFile(new File([blob],file),example);
+  } catch(error) {if(ticket===revision) assign("net-error",error.message)}
+  finally {if(ticket===revision) reading=false}
+}
+node("try-net").addEventListener("click",()=>loadExample("phase-guard"));
+node("try-three").addEventListener("click",()=>loadExample("three-stage"));
 for(const type of ["dragover","dragleave","drop"]) node("drop-net").addEventListener(type,event=>{
   event.preventDefault();
   node("drop-net").classList.toggle("over",type==="dragover");
@@ -983,6 +1073,8 @@ function switchSource() {
   node("decision-settings").hidden = node("dual-control").hidden = !dual;
   node("sample-control").hidden = imported;
   rememberSource(imported?"import":"sample");
+  const allowAuto=imported && form.elements.audit.checked;
+  node("auto-option").hidden=form.elements.autoMinimum.disabled=!allowAuto;
   node("phase-settings").hidden=node("phase-settings").disabled=!imported;
   form.elements.project.disabled = !imported || !!upload;
   node("path-field").hidden=!!upload;
@@ -1014,6 +1106,7 @@ form.addEventListener("submit", async event => {
   event.preventDefault();
   if (archive || localButton.disabled) return;
   if(reading) {status("请等待网表预检结束。");return}
+  const submittedWithSettings=!node("rail").hidden;
   const fields = Object.fromEntries(new FormData(form));
   const imported=fields.source==="import";
   const filter = fields.source === "sample" && fields.caseId === "active-070";
@@ -1051,15 +1144,17 @@ form.addEventListener("submit", async event => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "运行失败");
+    pair=undefined;
     active = dual ? decisionReport(data) : filter ? activeReport(data) : data;
     renderReport();
     if((startPresentation || (imported && upload)) && active.network) setPresentation(true);
     startPresentation=false;
-    if(compact.matches && !node("rail").hidden) {
+    if(submittedWithSettings && compact.matches && !node("rail").hidden) {
       showSettings(false);
       node("results").scrollIntoView({block:"start"});
     }
     if(imported) {
+      if(fields.autoMinimum && data.minimum?.gap>0 && !await buildMinimum(active,true)) return;
       notice("本机复验 · "+data.measurement.input+" → "+data.measurement.output+" · 增益容差 "+db(data.measurement.toleranceDb)+" · 相位容差 "+data.measurement.phaseToleranceDeg+"°"+(data.source.type==="spice-ac"?" · 证据包含原网表":""),true);
       status("本机复验完成。");
       return;
@@ -1119,9 +1214,14 @@ if(archive) {
     node(id).download=file;
   }
   setPresentation(true);
-  renderReport();
-  if(report.format==="decision-080") decisionNotice(report);
-  else notice("离线回放 · 点 R30 查看相位超差，再切到增益差核对。完整证据包含示例网表。",true);
+  if(archive.compact) {
+    showPair({...active,id:"trial"},{...archive.compact.view,id:"compact"});
+    notice("离线回放 · 两份工程均已独立复验，切换方案可查看各自的波形和证据。",true);
+  } else {
+    renderReport();
+    if(report.format==="decision-080") decisionNotice(report);
+    else notice("离线回放 · 点 R30 查看相位超差，再切到增益差核对。完整证据包含示例网表。",true);
+  }
 } else {
   checkProviders();
   switchSource();

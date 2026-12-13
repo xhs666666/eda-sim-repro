@@ -122,3 +122,33 @@ test("single-stage workshop examples also allow a checked minimum", async t => {
 test("replay cannot silently skip all model turns after a threshold change", async t => {
   await assert.rejects(compareLadder({mode:"replay",target:join(scratch(t),"pass"),caseId:"ladder-loads",settings:{ minDb:-100 }}),/回放输入/);
 });
+
+test("equal size designs prioritize joint margin, even when the first or smallest-gain entry loses",async()=>{
+  const {rankMinima}=await import("./minimum.mjs");
+  const measurement={toleranceDb:0.1,phaseToleranceDeg:0.2};
+  const row=(ref,gain,phase)=>({feasible:true,removed:[ref],maxDeviationDb:gain,phase:{delta:phase}});
+  const subsets=[row("R4",0.01,0.18),row("R3",0.05,0.08),row("R2",0.04,0.10),
+    {...row("R1",0,0),feasible:false},{...row("R0",0,0),removed:[]}];
+  const result=rankMinima({measurement,subsets,best:[["R4"],["R3"],["R2"]]});
+  assert.deepEqual(result.map(r=>r.removed[0]),["R2","R3","R4"]);
+  assert.deepEqual(result.map(r=>r.ratio),[0.5,0.5,0.9]);
+  const zero=rankMinima({measurement:{toleranceDb:0,phaseToleranceDeg:0},subsets:[row("R1",0,0)],best:[["R1"]]});
+  assert.equal(zero[0].ratio,0);
+});
+
+test("a relabeled nonminimum trial cannot masquerade as an exhaustive result without its audit",async t=>{
+  const root=scratch(t);
+  const {unzipSync}=await import("fflate");
+  const files=unzipSync(readFileSync("evidence/import-091/series.zip"));
+  for(const [name,bytes] of Object.entries(files)) {
+    if(name==="manifest.json") continue;
+    mkdirSync(join(root,name,".."),{recursive:true});
+    writeFileSync(join(root,name),bytes);
+  }
+  const report=JSON.parse(readFileSync(join(root,"result.json")));
+  report.planSource="exhaustive";
+  delete report.steps;
+  delete report.minimum;
+  writeFileSync(join(root,"result.json"),JSON.stringify(report));
+  await assert.rejects(verifyHandoff(root),/未达到最小规模/);
+});

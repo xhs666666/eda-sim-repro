@@ -105,3 +105,18 @@ export async function screenBranches(spec,measurement,baseline,adopted,remaining
   return candidates.sort((a,b)=>Number(b.ok)-Number(a.ok)||
     (a.ratio??Infinity)-(b.ratio??Infinity)||a.ref.localeCompare(b.ref,"en"));
 }
+
+// Compare equal-size feasible designs on the same scale. Ignore machine noise
+// in the ratios before using the sorted component names as a final tie-break.
+export function rankMinima({measurement,subsets,best}) {
+  const count=best[0].length;
+  const fraction=(delta,limit)=>limit===0 ? (delta===0?0:Infinity) : delta/limit;
+  const choices=subsets.filter(row=>row.feasible && row.removed.length===count).map(row=>{
+    const gain=fraction(row.maxDeviationDb,measurement.toleranceDb);
+    const phase=measurement.phaseToleranceDeg===undefined ? 0 : fraction(row.phase.delta,measurement.phaseToleranceDeg);
+    const ratio=Math.max(gain,phase);
+    if(!Number.isFinite(ratio)||ratio>1||ratio<0) throw Error("最小方案超出验收条件");
+    return {removed:row.removed,ratio:Number(ratio.toFixed(10))};
+  });
+  return choices.sort((a,b)=>a.ratio-b.ratio||a.removed.join(",").localeCompare(b.removed.join(","),"en"));
+}
