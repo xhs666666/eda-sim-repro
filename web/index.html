@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf9f5">
+  <meta name="theme-color" content="#152737">
   <title>仿真复现工作台</title>
   <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/studio.js"></script>
@@ -12,7 +12,10 @@
   <a class="skip" href="#results">跳到复验结果</a>
   <header class="topbar">
     <div class="brand">
-      <svg class="mark" aria-hidden="true" viewBox="0 0 36 36"><path d="M2 18h5l4-12 6 24 6-24 5 18 3-6h3M4 11l2-6m23 26 2-6"/></svg>
+      <svg class="mark" aria-hidden="true" viewBox="0 0 32 32">
+        <path d="M3 10V4h6m14 0h6v6M3 22v6h6m14 0h6v-6" class="scope-edge"/>
+        <path d="M1 17h7l4-9 6 16 4-10 2 3h7"/>
+      </svg>
       <strong>仿真复现工作台</strong><small>v0.12.0</small>
     </div>
     <div class="header-side">
@@ -173,7 +176,7 @@
           <strong id="verdict"></strong><small id="verdict-note"></small>
         </div>
         <dl>
-          <div><dt>阻容器件</dt><dd id="part-count"></dd></div>
+          <div><dt>器件数量</dt><dd id="part-count"></dd></div>
           <div><dt>原始增益</dt><dd id="baseline-value"></dd></div>
           <div><dt>保留版增益</dt><dd id="selected-value"></dd></div>
         </dl>
@@ -183,18 +186,18 @@
         <div class="proposal">
           <strong id="proposal-model">GPT · 0.3.0</strong>
           <span id="proposal-order"></span>
-          <span id="proposal-source">历史提议 · 本机重新仿真</span>
-          <a id="proposal-raw" target="_blank" rel="noopener">原始回复 ↗</a>
+          <span id="proposal-source">历史提议</span>
+          <a id="proposal-raw" target="_blank" rel="noopener">原始回复</a>
         </div>
         <nav aria-label="切换复验案例">
           <a id="sample-A" href="/?case=gpt-A&amp;view=demo">A 可删与必留</a>
           <a id="sample-B" href="/?case=gpt-B&amp;view=demo">B 扫频超差</a>
           <a id="sample-C" href="/?case=gpt-C&amp;view=demo">C 主路保护</a>
           <button type="button" id="review-deep" hidden>DeepSeek 复核</button>
-          <button type="button" id="to-band">导入四级带通 →</button>
+          <button type="button" id="to-band">导入四级带通</button>
         </nav>
         <div class="trial-detail">
-          <span id="trial-choice"></span>
+          <span id="trial-choice" role="group" aria-label="切换试删记录"></span>
           <span id="trial-finding" aria-live="polite"></span>
         </div>
         <p id="second-opinion" role="status" hidden></p>
@@ -207,7 +210,7 @@
       <section id="insight" aria-label="支路分析" hidden>
         <div class="insight-board">
           <div class="insight-plan">
-            <h2>哪些支路必须保留？</h2>
+            <h2>支路保留条件</h2>
             <p class="caption" id="insight-intro"></p>
             <div id="branch-options" aria-label="选择要检查的支路"></div>
             <div class="drawing" tabindex="0" aria-label="变更后的电路，可横向浏览">
@@ -268,8 +271,18 @@
             <canvas id="chart" role="img" hidden aria-label="交流增益曲线。采样读数见下方。"></canvas>
           </div>
           <div class="chart-controls" id="chart-controls" hidden>
+            <div class="readings" aria-hidden="true">
+              <div><span>频率</span><b id="read-hz"></b></div>
+              <div><span>原始</span><b id="read-original"></b></div>
+              <div><span>试删</span><b id="read-trial"></b></div>
+              <div><span id="read-diff-label">增益差</span><b id="read-diff"></b></div>
+            </div>
             <div class="cursor-tools">
-              <label for="cursor-position">频点游标</label>
+              <label for="cursor-position" class="sr-only">频点游标</label>
+              <button id="pin" class="quiet" type="button" aria-pressed="false" title="固定当前频点，切换支路时保持读数位置">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 3 8 8m-7-7-5 6-2 1 6 6 1-2 6-5M6 14l-4 4"/></svg>
+                <span id="pin-label">固定游标</span>
+              </button>
               <input id="cursor-position" type="range" min="0" max="0" value="0" aria-describedby="cursor">
               <div class="jump-tools">
                 <button class="quiet" id="jump-secondary" type="button" hidden>100 Hz</button>
@@ -277,7 +290,7 @@
                 <button class="quiet" id="jump-peak" type="button" hidden>最大偏差</button>
               </div>
             </div>
-            <output id="cursor" class="cursor" for="cursor-position"></output>
+            <output id="cursor" class="sr-only" for="cursor-position"></output>
           </div>
           <section id="response" aria-label="扫频特征" hidden>
             <div class="response-head"><h3>扫频特征</h3><span id="matrix-result"></span></div>

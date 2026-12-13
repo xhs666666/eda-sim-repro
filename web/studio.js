@@ -9,13 +9,23 @@ const slider = node("cursor-position");
 const labels = { accepted: "可删", rejected: "保留", protected: "受保护" };
 const strategies = { exhaustive:"全组合独立复验", sensitivity:"本机幅相预筛", model: "AI 试删", provided: "指定顺序", topology: "固定顺序", heuristic: "按阻值与拓扑", adaptive: "AI 逐轮选择" };
 const palette = {
-  original: "#315769", trial: "#cf5b34", delta: "#16776e", limit: "#be5833", text: "#716e65",
-  grid: "#e9e6df", cursor: "#91897d", overflow: "#ffede2",
+  original:"#205da9", trial:"#c75519", delta:"#037b72", limit:"#a13b48", text:"#506474",
+  grid:"#dce4ea", cursor:"#384d61", overflow:"#fff3e9",
 };
 const frequencies = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
 const waveforms = new Map();
 let pair, active, picture, chartRequest = 0, viewMode = "gain", index = 0;
-let plot, frameRequest;
+let plot, frameRequest, pinnedHz=null;
+const pin=node("pin");
+function setPin(value) {
+  pinnedHz=value;
+  pin.setAttribute("aria-pressed",String(value!==null));
+  assign("pin-label",value===null?"固定游标":"取消固定");
+  pin.title=value===null?"固定当前频点，切换支路时保持读数位置":"已固定 "+hz(value)+"，点击恢复鼠标跟随";
+}
+pin.addEventListener("click",()=>{
+  if(picture) setPin(pinnedHz===null?picture.original[index][0]:null);
+});
 
 const db = (number, digits = 2) => Number.isFinite(number) ? number.toFixed(digits) + " dB" : "—";
 const hz = number => frequencies.format(number) + " Hz";
@@ -209,7 +219,7 @@ function drawChart() {
       const span=ctx.measureText(valueText).width+14;
       const left=Math.max(box.left,Math.min(cursorX-span/2,box.right-span));
       const top=y(value)-33<box.top?y(value)+11:y(value)-33;
-      ctx.fillStyle=palette.delta;
+      ctx.fillStyle=value>limit?palette.limit:palette.delta;
       ctx.beginPath();
       ctx.roundRect(left,top,span,22,5);
       ctx.fill();
@@ -229,15 +239,29 @@ function setCursor(next) {
   slider.value = index;
   const [frequency, original] = picture.original[index];
   const trial = picture.trial[index]?.[1];
-  const readings = [hz(frequency)];
-  if (viewMode==="phase") {
-    readings.push("原始 " + degrees(picture.original[index][2]), "试删 " + degrees(picture.trial[index][2]),
-      "相差 " + degrees(picture.phaseDiff[index][1]));
+  const phase = viewMode==="phase";
+  const digits = active.waveformHeader || hasPlan(active.model) ? 4 : 3;
+  const source = phase ? degrees(picture.original[index][2]) : db(original, digits);
+  const readings = [hz(frequency), "原始 " + source];
+  assign("read-hz", readings[0]);
+  assign("read-original", source);
+  const deviation = phase ? picture.phaseDiff[index][1] : Math.abs(original - trial);
+  const limit = phase ? picture.phase.limit : picture.sweep?.toleranceDb;
+  const over = Number.isFinite(limit) && deviation > limit;
+  node("read-diff").dataset.over = String(over);
+  assign("read-diff-label", (phase ? "相位差" : "增益差") + (over ? " ↑ 超差" : ""));
+  if (trial !== undefined) {
+    const result = phase ? degrees(picture.trial[index][2]) : db(trial, digits);
+    const diff = phase ? degrees(deviation) : db(deviation, digits);
+    assign("read-trial", result);
+    assign("read-diff", diff);
+    readings.push("试删 " + result, (phase ? "相差 " : "偏差 ") + diff);
   } else {
-    const digits = active.waveformHeader ? 4 : 3;
-    readings.push("原始 " + db(original, digits));
-    if (trial !== undefined) readings.push("试删 " + db(trial, digits), "偏差 " + db(Math.abs(original - trial), digits));
+    assign("read-trial", "—");
+    assign("read-diff", "—");
   }
+  if(pinnedHz!==null) setPin(frequency);
+  if (over) readings.push("当前频点超出容差");
   assign("cursor", readings.join("  /  "));
   slider.setAttribute("aria-valuetext", readings.join("，"));
   redraw();
@@ -290,7 +314,7 @@ function drawNetwork(step,inspect) {
     const description=part.ref+" · "+part.label+(locked?" · 高通回流，固定保留":off?" · 已断开":" · 已连接");
     draw("title",{},description,group);
     if(locked) {
-      draw("rect",{x:-27,y:10,width:54,height:162,rx:8,class:"protected-return"},undefined,group);
+      draw("rect",{x:-27,y:10,width:54,height:162,rx:2,class:"protected-return"},undefined,group);
       path("M9 26v-4a5 5 0 0 1 10 0v4m-12 0h14v11H7z","lock",group);
     }
     if(inspect && !part.fixed && network.analysis.branches.some(b=>b.ref===part.ref)) {
@@ -299,7 +323,7 @@ function drawNetwork(step,inspect) {
       group.setAttribute("tabindex","0");
       group.setAttribute("data-part",part.ref);
       group.setAttribute("aria-label",description+"，检查 "+part.ref);
-      draw("rect",{x:-28,y:10,width:56,height:162,rx:8},undefined,group);
+      draw("rect",{x:-28,y:10,width:56,height:162,rx:2},undefined,group);
       group.addEventListener("click",()=>explainBranch(part.ref));
       group.addEventListener("keydown",event=>{
         if(event.key==="Enter" || event.key===" ") {
@@ -320,7 +344,7 @@ function drawNetwork(step,inspect) {
       group.setAttribute("tabindex","0");
       group.setAttribute("data-part",part.ref);
       group.setAttribute("aria-label",description+"，查看 "+target.ref+" 试删记录");
-      draw("rect",{x:-28,y:10,width:56,height:162,rx:8},undefined,group);
+      draw("rect",{x:-28,y:10,width:56,height:162,rx:2},undefined,group);
       async function choose(keyboard) {
         await selectStep(target,viewMode);
         if(keyboard) svg.querySelector('[data-part="'+part.ref+'"]')?.focus({preventScroll:true});
@@ -404,7 +428,7 @@ function drawNetwork(step,inspect) {
   const title=filter?"Sallen-Key 有源低通":network.series.length+" 级 RC · "+network.nodes.map(n=>n.net).join(" → ");
   svg.setAttribute("aria-label",title+"。"+note);
   if(inspect) return;
-  const hint=active.planSource==="exhaustive"?"":multiple?"点选带底色的支路回看，有多条记录时可重复点选。":"点选带底色的支路回看试删记录。";
+  const hint=active.planSource==="exhaustive"?"":multiple?"重复点选支路可切换记录。":"点选支路查看记录。";
   const locked=network.stages?.filter(s=>s.type==="high").map(s=>s.ground)??[];
   assign("network-note",note+(locked.length?"固定回流电阻 "+locked.join("、")+"。":"")+(interactive?hint:""));
   assign("network-path",title);
@@ -538,6 +562,7 @@ function chartMode(mode) {
   if (!picture) return;
   if ((mode==="phase" && !picture.phase) || (mode==="delta" && !picture.sweep)) mode="gain";
   viewMode = mode;
+  node("graph-note").classList.toggle("plot-error",false);
   syncTrace(mode);
   const {step,phase,sweep,cutoff,frequency} = picture;
   const showPhase = mode==="phase", showDelta = mode!=="gain";
@@ -575,7 +600,8 @@ function chartMode(mode) {
     : sweep ? sweep.samples + " 点最大偏差 " + db(sweep.maxDeviationDb, 3) + " @ " + hz(sweep.atHz) + "（容差 " + db(sweep.toleranceDb) + "）"
     : step?.reason ?? "基线实测曲线";
   assign("graph-note",prefix+detail);
-  if (showPhase) goToFrequency(phase.hz);
+  if (pinnedHz!==null) goToFrequency(pinnedHz);
+  else if (showPhase) goToFrequency(phase.hz);
   else if (showDelta) goToFrequency(sweep.atHz);
   else goToFrequency(frequency);
   revealSelection();
@@ -586,6 +612,7 @@ function jumpToCheck(secondary=false) {
   const check=secondary ? active.original.checks[0] : active.measurement;
   picture.frequency=check.hz;
   picture.cutoff=check.minDb;
+  if (pinnedHz!==null) setPin(check.hz);
   chartMode("gain");
 }
 
@@ -662,13 +689,14 @@ async function selectStep(step, requestedMode=viewMode) {
     slider.max = original.length - 1;
     slider.disabled = false;
     chartMode(requestedMode);
-    if (viewMode==="gain" && sweep && !sweep.passed) goToFrequency(sweep.atHz);
+    if (pinnedHz===null && viewMode==="gain" && sweep && !sweep.passed && !hasPlan(report.model)) goToFrequency(sweep.atHz);
   } catch (error) {
     if (request !== chartRequest) return;
     if (!picture) {
       assign("chart-placeholder", "波形读取失败。请从试删记录重新选择，或下载完整证据查看原始文件。");
     }
     status(error.message, true);
+    node("graph-note").classList.toggle("plot-error",true);
     assign("graph-note",error.message+(picture?" 当前仍显示上次成功读取的波形。":""));
   }
 }
@@ -1106,25 +1134,26 @@ node("review-deep").addEventListener("click",async()=>{
 });
 function renderProposal(model) {
   const enabled=hasPlan(model);
+  node("results").classList.toggle("sample-plan",enabled);
   node("inference").hidden=!enabled;
   if(!enabled) return;
   updateReview();
   const live=model.mode==="deepseek-live";
-  assign("proposal-model",live?"DeepSeek":"GPT · 0.3.0");
-  assign("proposal-source",live?"本次提议 · 本机重新仿真":"历史提议 · 本机重新仿真");
+  assign("proposal-model",live?"DeepSeek":"GPT");
+  assign("proposal-source",live?"本次提议":"历史提议 · 0.3.0");
   node("second-opinion").hidden=!live;
   if(live) assign("second-opinion","GPT 历史顺序 "+active.historical.order.join(" → ")+"。DeepSeek 本次理由  "+model.reason);
   assign("proposal-order",model.order.join(" → "));
   node("proposal-raw").href=artifact(active.id,"model-reply.json");
   for(const letter of ["A","B","C"])
     node("sample-"+letter).setAttribute("aria-current",letter===model.label?"page":"false");
-  node("trial-choice").replaceChildren(...active.steps.map(step=>{
+  node("trial-choice").replaceChildren(...[null,...active.steps].map(step=>{
     const button=document.createElement("button");
     button.type="button";
-    button.dataset.ref=step.ref;
-    button.textContent=step.ref+" · "+labels[step.decision];
-    button.className=step.decision;
-    button.addEventListener("click",()=>selectStep(step,model.label==="B"?"delta":"gain"));
+    button.dataset.ref=step?.ref??"";
+    button.textContent=step?step.ref+" · "+labels[step.decision]:"基线";
+    button.className=step?.decision??"baseline";
+    button.addEventListener("click",()=>selectStep(step,step?.sweep && model.label==="B"?"delta":"gain"));
     return button;
   }));
   assign("trial-finding","正在核对波形…");
@@ -1135,18 +1164,21 @@ function explainTrial(step) {
   const sweep=step?.sweep;
   const detail=!step?"原始工程 · "+point+" 增益 "+db(active.original.db,4)
     : !sweep?"主路保护生效，未断开 "+step.ref+"，未生成候选波形"
-    : active.model.label==="B"?point+" 仅差 "+db(Math.abs(step.db-active.original.db),4)+"，但 "+hz(sweep.atHz)+" 相差 "+db(sweep.maxDeviationDb,4)+"，超过 "+db(sweep.toleranceDb,2)
+    : active.model.label==="B"?point+" 偏差 "+db(Math.abs(step.db-active.original.db),4)+"，"+hz(sweep.atHz)+" 偏差 "+db(sweep.maxDeviationDb,4)+"，超过 "+db(sweep.toleranceDb,2)
     : step.decision==="accepted"?sweep.samples+" 点最大偏差 "+db(sweep.maxDeviationDb,4)+"，原超限保留"
     : point+" 增益从 "+db(active.original.db,4)+" 变为 "+db(step.db,4)+"，原超限消失";
   assign("trial-finding",detail);
+  node("trial-finding").dataset.result=step?.decision??"baseline";
 }
 function renderReport(preferredMode) {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
+  setPin(null);
   versionSummary();
   renderProposal(model);
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
-  assign("report-title", (archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : ""));
+  const shortTitle=hasPlan(model)?{A:"单级 RC · 负载影响",B:"单级 RC · 扫频超差",C:"单级 RC · 主路保护"}[model.label]:null;
+  assign("report-title",shortTitle??((archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : "")));
   node("present").hidden=!active.network;
   if(active.network) steps.forEach((step,i)=>{step.removed=active.network.open[i]});
   const dual = active.format === "decision-080";
@@ -1158,8 +1190,10 @@ function renderReport(preferredMode) {
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : dual ? " · " + steps.length + " 次试删" : steps.length ? " · " + strategies[planSource] : ""));
-  assign("baseline-value", db(original.db,dual||active.waveformHeader?4:2));
-  assign("selected-value", db(current.db,dual||active.waveformHeader?4:2));
+  if(hasPlan(model)) assign("report-subtitle","VIN → VOUT　"+hz(measurement.hz)+"　增益下限 "+db(measurement.minDb));
+  const precision=dual || active.waveformHeader || hasPlan(model) ? 4 : 2;
+  assign("baseline-value", db(original.db,precision));
+  assign("selected-value", db(current.db,precision));
   assign("part-count", baseline.parts.length + " → " + finalPartCount);
   const decision = node("decision");
   decision.className = "decision" + (!original.failed ? " neutral" : accepted.length ? "" : " warning");
@@ -1167,6 +1201,11 @@ function renderReport(preferredMode) {
   assign("verdict-note", !original.failed ? "无需启动试删" : accepted.length ? "删去 " + accepted.join("、") + " 后仍可复现超限" :
     steps.length ? "本轮候选均未获接受" : "未识别到可试删支路");
 
+  if (hasPlan(model)) {
+    assign("verdict",accepted.length ? "交付方案 · 删去 "+accepted.join("、") : "交付方案 · 保留原工程");
+    const kept=steps.filter(step=>step.decision!=="accepted").map(step=>step.ref);
+    assign("verdict-note", (kept.length?"保留 "+kept.join("、")+"，":"")+hz(measurement.hz)+" 增益仍低于下限");
+  }
   if(planSource==="exhaustive") assign("verdict","最小方案复验通过");
   if (dual && (active.degraded || active.stop==="incomplete")) {
     decision.className = "decision warning";
@@ -1475,9 +1514,10 @@ form.addEventListener("submit", async event => {
 new ResizeObserver(redraw).observe(canvas);
 new ResizeObserver(revealSelection).observe(node("steps"));
 for (const type of ["pointermove", "pointerdown"]) canvas.addEventListener(type, event => {
-  if (!picture || !plot || (type === "pointermove" && event.pointerType !== "mouse")) return;
+  if (!picture || !plot || (type==="pointermove" && (event.pointerType!=="mouse" || pinnedHz!==null))) return;
   const ratio = Math.max(0, Math.min(1, (event.offsetX - plot.left) / (plot.right - plot.left)));
   goToFrequency(plot.at(ratio));
+  if(type==="pointerdown") setPin(picture.original[index][0]);
 });
 slider.addEventListener("input", () => setCursor(Number(slider.value)));
 node("jump-test").addEventListener("click", () => jumpToCheck());

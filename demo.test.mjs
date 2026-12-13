@@ -62,6 +62,16 @@ for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(k
     assert.equal(nodes["band-width"].textContent,"497.43 Hz");
     nodes["edge-peak"].onclick();
     assert.match(nodes.cursor.textContent,/92.6119 Hz/);
+    nodes.pin.events.click();
+    assert.equal(nodes.pin["aria-pressed"],"true");
+    nodes["jump-test"].events.click();
+    assert.equal(nodes["read-hz"].textContent,"1,000 Hz");
+    assert.match(nodes.pin.title,/1,000 Hz/);
+    nodes["show-phase"].events.click();
+    assert.equal(nodes["read-hz"].textContent,"1,000 Hz");
+    assert.equal(nodes["read-diff-label"].textContent,"相位差");
+    nodes.pin.events.click();
+    assert.equal(nodes.pin["aria-pressed"],"false");
     nodes["show-phase"].events.click();
     assert.match(nodes["graph-note"].textContent,/0.0966°/);
     nodes["version-trial"].events.click();
@@ -108,6 +118,9 @@ for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(k
     assert.equal(nodes["screen-rows"].children.length,2);
     await nodes.network.children.find(c=>c["data-part"]==="R30").events.click();
     assert.match(nodes["graph-note"].textContent,/拒绝.*0.2851°.*超过容差/);
+    assert.equal(nodes["read-diff"].dataset.over,"true");
+    assert.match(nodes["read-diff-label"].textContent,/相位差.*超差/);
+    assert.match(nodes["cursor-position"]["aria-valuetext"],/当前频点超出容差/);
     assert.equal(nodes["candidate-csv"].download,"trial-2-waveform.csv");
     assert.equal(nodes["screen-rows"].children.length,1);
     assert.equal(requests,0);
@@ -120,6 +133,7 @@ for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(k
   assert.equal(nodes["candidate-csv"].download,"trial-9-waveform.csv");
   await branch().events.click();
   assert.match(nodes["graph-note"].textContent,/第4轮.*0.1376°/);
+  assert.equal(nodes["read-diff"].dataset.over,"false");
   await nodes["restore-network"].events.click();
   assert.match(nodes["graph-note"].textContent,/保留版.*R31/);
   nodes.present.events.click();
