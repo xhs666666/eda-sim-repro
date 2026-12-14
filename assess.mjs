@@ -8,6 +8,7 @@ import {reduceProject} from "./reduce.mjs";
 import {exportMinimum} from "./export-minimum.mjs";
 import {verifyHandoff} from "./verify-handoff.mjs";
 import {analyze} from "./branch-search.mjs";
+import {compareSweeps,readSweep} from "./sweep-check.mjs";
 const read=path=>JSON.parse(readFileSync(path,"utf8"));
 const hash=path=>createHash("sha256").update(readFileSync(path)).digest("hex");
 const bench=(...args)=>execFileSync(process.execPath,["contest-bench.mjs",...args]);
@@ -71,10 +72,39 @@ const three=await reduceProject({project:"examples/native-rc/three-stage.cir",in
 const second=await verifyHandoff(other);
 assert.deepEqual([second.minimum.total,second.minimum.feasible,second.minimum.minimumParts],[256,32,10]);
 const secondary={total:second.minimum.total,feasible:second.minimum.feasible,minimumParts:second.minimum.minimumParts};
+// Exercise the .eprj3 input path using the same public circuit, its original
+// sweep settings and the removal order already verified by the exhaustive audit.
+const importedProject=join(trial,run.baseline.project);
+const inputSha256=hash(importedProject);
+const eprj3Dir=join(out,"eprj3-roundtrip");
+const roundtrip=await reduceProject({
+  ...run.measurement,project:importedProject,order:report.accepted.join(" "),budget:report.accepted.length,
+},eprj3Dir);
+const roundtripVerified=await verifyHandoff(eprj3Dir);
+assert.equal(roundtrip.source.type,"imported");
+assert.equal(roundtrip.source.stamp.project,inputSha256);
+assert.equal(hash(importedProject),inputSha256);
+assert.deepEqual(roundtrip.accepted,report.accepted);
+assert.equal(roundtripVerified.verified,true);
+const states=checks=>checks.map(({id,status})=>[id,status]);
+assert.deepEqual(states(roundtripVerified.handoffChecks),states(verified.handoffChecks));
+const originalMatch=compareSweeps(readSweep(trial,"original"),readSweep(eprj3Dir,"original"),1e-8,1e-7);
+const selectedSweep=roundtrip.selected.split("/")[0];
+const selectedMatch=compareSweeps(readSweep(compact,report.selected.split("/")[0]),readSweep(eprj3Dir,selectedSweep),1e-8,1e-7);
+assert.ok(originalMatch.passed && selectedMatch.passed);
+const eprj3Roundtrip={
+  input:join("trial",run.baseline.project),
+  output:join("eprj3-roundtrip",roundtrip.selected),
+  source:roundtrip.source.stamp,
+  verified:roundtripVerified.verified,
+  parts:[roundtrip.baseline.parts.length,roundtripVerified.handoff.passives],
+  originalMatch,selectedMatch,
+};
 const summary={version:read("package.json").version,liveCalls:0,promptSha256:hash(join(root,"prompt.txt")),
-  replay,sourceSha256:hash(project),project:report.selected,baseline:verified.baseline,handoff:verified.handoff,
+  replay,eprj3Roundtrip,sourceSha256:hash(project),project:report.selected,baseline:verified.baseline,handoff:verified.handoff,
   verified:verified.verified,checks:verified.handoffChecks,sweep:verified.sweep,branches,counter,secondary,
   total:minimum.total,feasible:minimum.feasible,batches:minimum.batches};
 writeFileSync(join(out,"summary.json"),JSON.stringify(summary,null,2)+"\n");
 console.log("三级低通",secondary);
+console.log("嘉立创 .eprj3 导入与交接复验", eprj3Roundtrip.parts.join(" → "), "件");
 console.log("复验通过 · 16 → 13 → 11 件 · R42 拒删 · 32/256 组合格 · 在线请求 0 次",out);

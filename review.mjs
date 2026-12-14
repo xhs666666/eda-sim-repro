@@ -8,6 +8,7 @@ import { verifyHandoff } from "./verify-handoff.mjs";
 mkdirSync("runs", {recursive:true});
 const root = mkdtempSync(join("runs","review-"));
 const summary = [];
+const differences = new Map([["ladder-sense",1],["ladder-loads",0],["ladder-criteria",0]]);
 for (const [caseId, mode, expected, counts] of [
   ["ladder-sense","replay",6,[7,7,6]],
   ["ladder-loads","replay",6,[8,6,6]],
@@ -33,11 +34,17 @@ for (const [caseId, mode, expected, counts] of [
     assert.deepEqual(r41.changed,["shape"]);
     assert.ok(r41.maxDeviationDb < report.measurement.toleranceDb);
   }
-  const row = {caseId,mode,total,feasible,minimumParts,best,strategies:comparison.outcomes.map(
+  assert.equal(comparison.modelBenefit?.partsSaved, differences.get(caseId));
+  if (caseId==="ladder-criteria") assert.equal(comparison.modelBenefit.simulationsSaved, 2);
+  const row = {caseId,mode,trialBudget:comparison.trialBudget,modelBenefit:comparison.modelBenefit,
+    total,feasible,minimumParts,best,strategies:comparison.outcomes.map(
     ({strategy,finalParts,gap,simulations})=>({strategy,finalParts,gap,simulations}))};
   summary.push(row);
   console.log(report.title,mode==="rules" ? "本机规则" : "历史 AI 回放", "| 合格组合",feasible + "/" + total,
     "| 最少保留",minimumParts, "| 各策略保留",row.strategies.map(s=>s.finalParts).join(" / "));
+  if (row.modelBenefit) {
+    console.log("较最佳规则少留件数",row.modelBenefit.partsSaved,"｜少做复算",row.modelBenefit.simulationsSaved);
+  }
 }
 writeFileSync(join(root,"summary.json"),JSON.stringify(summary,null,2)+"\n");
 console.log("复验通过。详细记录位于",root);

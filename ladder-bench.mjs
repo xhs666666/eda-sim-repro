@@ -62,7 +62,10 @@ export async function compareLadder({ mode, target, replyDirectory, caseId = "la
     const { spec: handoff } = readProject(join(folder, report.selected), report.measurement);
     const parts = [...handoff.ladder.backbone, ...handoff.ladder.capacitors, ...handoff.ladder.resistors];
     const restored = await simulate({ parts }, report.measurement, folder, "handoff");
-    const fingerprint = compareSweeps(readSweep(folder, "original"), readSweep(folder, "handoff"), report.measurement.toleranceDb);
+    const fingerprint = compareSweeps(
+      readSweep(folder, "original"), readSweep(folder, "handoff"),
+      report.measurement.toleranceDb, report.measurement.phaseToleranceDeg,
+    );
     const acceptance = compareAcceptance(report.original, restored);
     const consistent = acceptance.passed && fingerprint.passed &&
       parts.length === report.finalPartCount && Math.abs(restored.db - report.current.db) < 1e-9;
@@ -72,6 +75,7 @@ export async function compareLadder({ mode, target, replyDirectory, caseId = "la
       strategy, accepted: report.accepted, initialParts: report.baseline.parts.length, finalParts: parts.length,
       attempts: report.steps.length, simulations: report.simulations, originalDb: report.original.db,
       finalDb: restored.db, maxDeviationDb: fingerprint.maxDeviationDb, worstFrequencyHz: fingerprint.atHz, reproduced,
+      ...(fingerprint.phase ? { phase: fingerprint.phase } : {}),
       trials: report.steps.map(({ ref, decision, sweep, acceptance }) => ({
         ref, decision, maxDeviationDb: sweep?.maxDeviationDb,
         ...(acceptance ? { changedChecks: acceptance.changes } : {}),
@@ -91,7 +95,15 @@ export async function compareLadder({ mode, target, replyDirectory, caseId = "la
       outcome.gap = outcome.finalParts - minimum.minimumParts;
     }
   }
-  const comparison = { mode, caseId, source: JSON.parse(source), measurement: reports[0].measurement, trialBudget: input.budget, outcomes,
+  const model = outcomes.find(outcome => outcome.strategy === "adaptive");
+  const bestRule = outcomes.filter(outcome => outcome.strategy !== "adaptive").sort((a, b) =>
+    a.finalParts - b.finalParts || a.simulations - b.simulations)[0];
+  const modelBenefit = model?.reproduced && bestRule.reproduced ? {
+    ruleStrategy: bestRule.strategy,
+    partsSaved: bestRule.finalParts - model.finalParts,
+    simulationsSaved: bestRule.simulations - model.simulations,
+  } : null;
+  const comparison = { mode, caseId, modelBenefit, source: JSON.parse(source), measurement: reports[0].measurement, trialBudget: input.budget, outcomes,
     ...(minimum ? { audit:{total:minimum.total, feasible:minimum.feasible, minimumParts:minimum.minimumParts, best:minimum.best} } : {}),
   };
   writeFileSync(join(root, "comparison.json"), JSON.stringify(comparison, null, 2) + "\n");

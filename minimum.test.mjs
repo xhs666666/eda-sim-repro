@@ -77,6 +77,7 @@ test("workbench replays without live inference and exports independently auditab
   assert.equal(response.status,200,result.error);
   assert.equal(result.comparison.mode,"replay");
   assert.deepEqual(result.comparison.outcomes.map(o=>o.simulations),[4,4,2]);
+  assert.deepEqual(result.comparison.modelBenefit,{ruleStrategy:"topology",partsSaved:0,simulationsSaved:2});
   assert.equal(result.minimum.minimumParts,8);
   const zip = await request("/api/results/" + result.id + "/evidence.zip");
   const entries = unzipSync(zip.data);

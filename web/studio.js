@@ -1251,6 +1251,16 @@ function renderReport(preferredMode) {
   node("checks-panel").hidden = true;
   if (comparison) {
     assign("comparison-note", "每种策略最多试删 " + comparison.trialBudget + " 次。复算次数包含基线，交接复验单独执行。");
+    const benefit = comparison.modelBenefit;
+    node("comparison-benefit").hidden = !benefit;
+    if (benefit) {
+      const {ruleStrategy, partsSaved, simulationsSaved} = benefit;
+      const describe = (difference, unit, tie) => difference===0 ? tie :
+        (difference>0?"少 ":"多 ")+Math.abs(difference)+" "+unit;
+      const modelLabel = replay ? "历史 AI 提议" : "本轮 AI 提议";
+      assign("comparison-benefit", modelLabel+"较最佳规则（"+strategies[ruleStrategy]+"）"+
+        describe(partsSaved,"件","保留件数相同")+"，"+describe(simulationsSaved,"次复算","复算次数相同")+"。");
+    }
     node("comparison-json").href = artifact(id, "comparison.json");
     node("comparison-rows").replaceChildren(...comparison.outcomes.map(result => {
       const row = document.createElement("tr");
