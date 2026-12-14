@@ -1,0 +1,355 @@
+{
+  "softwareVersion": "0.12.0",
+  "testedCommit": "2d1fd91",
+  "extraction": "npm run assess and npm run review output, selected fields",
+  "historicalModel": {
+    "command": "npm run assess",
+    "mode": "historical-replay",
+    "liveCalls": 0,
+    "identity": {
+      "vendor": "OpenAI",
+      "model": "gpt-6.2-sol",
+      "host": "codex-cli 0.158.0"
+    },
+    "reply": "evidence/model-benchmark/gpt/reply.json",
+    "replySha256": "e945a1004e1651317a57f9080c6fc16f17600c8ae9d994a03dde886298113fa1",
+    "cases": [
+      {
+        "label": "A",
+        "id": "mixed-branches",
+        "order": [
+          "R2",
+          "R3"
+        ],
+        "decision": [
+          "R2:accepted",
+          "R3:rejected"
+        ],
+        "expected": [
+          "R2:accepted",
+          "R3:rejected"
+        ],
+        "passed": true
+      },
+      {
+        "label": "B",
+        "id": "band-drift",
+        "order": [
+          "R2"
+        ],
+        "decision": [
+          "R2:rejected"
+        ],
+        "expected": [
+          "R2:rejected"
+        ],
+        "passed": true
+      },
+      {
+        "label": "C",
+        "id": "lost-measurement",
+        "order": [
+          "R1"
+        ],
+        "decision": [
+          "R1:protected"
+        ],
+        "expected": [
+          "R1:protected"
+        ],
+        "passed": true
+      }
+    ]
+  },
+  "reduction": {
+    "command": "npm run assess",
+    "input": "examples/native-rc/bandpass.cir",
+    "verified": true,
+    "original": {
+      "db": -10.011571403996907,
+      "failed": true,
+      "passives": 16
+    },
+    "handoff": {
+      "db": -10.005511919728116,
+      "failed": true,
+      "passives": 11
+    },
+    "checks": [
+      {
+        "id": "primary",
+        "label": "主验收频点",
+        "kind": "gain",
+        "hz": 1000,
+        "minDb": -9,
+        "db": -10.005511919728116,
+        "status": "fail"
+      },
+      {
+        "id": "lower",
+        "kind": "gain",
+        "label": "低频抑制",
+        "hz": 10,
+        "maxDb": -7,
+        "db": -8.246813025746295,
+        "status": "pass"
+      },
+      {
+        "id": "center",
+        "kind": "gain",
+        "label": "通带增益",
+        "hz": 100,
+        "minDb": -3,
+        "db": -2.4821200178389478,
+        "status": "pass"
+      },
+      {
+        "id": "upper",
+        "kind": "gain",
+        "label": "高频抑制",
+        "hz": 10000,
+        "maxDb": -45,
+        "db": -49.31073226565418,
+        "status": "pass"
+      }
+    ],
+    "sweep": {
+      "maxDeviationDb": 0.04390685545592632,
+      "atHz": 1,
+      "samples": 301,
+      "toleranceDb": 0.1,
+      "passed": true,
+      "phase": {
+        "delta": 0.09662566601843992,
+        "hz": 17.78279410038915,
+        "limit": 0.2,
+        "passed": true
+      },
+      "gainPassed": true
+    },
+    "combinations": {
+      "examined": 256,
+      "passing": 32
+    },
+    "counterexample": {
+      "removed": [
+        "R11",
+        "R12",
+        "R21",
+        "R31",
+        "R41",
+        "R42"
+      ],
+      "feasible": false,
+      "db": -9.684184895812733,
+      "maxDeviationDb": 2.0376693329411744,
+      "phase": {
+        "delta": 3.4145342479596366,
+        "hz": 17.78279410038915,
+        "limit": 0.2,
+        "passed": false
+      },
+      "atHz": 1,
+      "changed": [
+        "lower"
+      ],
+      "checks": [
+        {
+          "id": "primary",
+          "status": "fail",
+          "db": -9.684184895812733
+        },
+        {
+          "id": "lower",
+          "status": "fail",
+          "db": -6.502975765256118
+        },
+        {
+          "id": "center",
+          "status": "pass",
+          "db": -1.438034128550572
+        },
+        {
+          "id": "upper",
+          "status": "pass",
+          "db": -49.29761801830939
+        }
+      ]
+    },
+    "archivedBundle": {
+      "file": "evidence/mixed-0100/compact.zip",
+      "sha256": "1410f977604fb1e0b8109d0f3c0e7be36722c1c97ac7de5e2c51b8529e3bbcb2",
+      "verification": {
+        "command": "node verify-handoff.mjs <unzipped bundle>",
+        "verified": true,
+        "sourceVerified": true,
+        "manifestFilesVerified": 17
+      }
+    }
+  },
+  "eprj3Roundtrip": {
+    "command": "npm run assess",
+    "input": "trial/original/original.eprj3",
+    "output": "eprj3-roundtrip/trial-5/trial-5.eprj3",
+    "source": {
+      "project": "a706822ffc27ce5315036bb43cb4c1fc736eb3eec35baeb4a193189f6ce5b6d0",
+      "schematic": "eb6398f2779b7cd3b7f163bcc43a78b2ff8cf04ff013346362b22edfd226d6fb"
+    },
+    "verified": true,
+    "parts": [
+      16,
+      11
+    ],
+    "originalMatch": {
+      "maxDeviationDb": 0,
+      "atHz": 1,
+      "samples": 301,
+      "toleranceDb": 1e-8,
+      "passed": true,
+      "phase": {
+        "delta": 0,
+        "hz": 1,
+        "limit": 1e-7,
+        "passed": true
+      },
+      "gainPassed": true
+    },
+    "selectedMatch": {
+      "maxDeviationDb": 0,
+      "atHz": 1,
+      "samples": 301,
+      "toleranceDb": 1e-8,
+      "passed": true,
+      "phase": {
+        "delta": 0,
+        "hz": 1,
+        "limit": 1e-7,
+        "passed": true
+      },
+      "gainPassed": true
+    }
+  },
+  "sameBudget": {
+    "command": "npm run review",
+    "cases": [
+      {
+        "caseId": "ladder-sense",
+        "mode": "replay",
+        "trialBudget": 3,
+        "modelBenefit": {
+          "ruleStrategy": "topology",
+          "partsSaved": 1,
+          "simulationsSaved": 0
+        },
+        "total": 32,
+        "feasible": 8,
+        "minimumParts": 6,
+        "best": [
+          [
+            "R16",
+            "R5",
+            "R71"
+          ]
+        ],
+        "strategies": [
+          {
+            "strategy": "topology",
+            "finalParts": 7,
+            "gap": 1,
+            "simulations": 4
+          },
+          {
+            "strategy": "heuristic",
+            "finalParts": 7,
+            "gap": 1,
+            "simulations": 4
+          },
+          {
+            "strategy": "adaptive",
+            "finalParts": 6,
+            "gap": 0,
+            "simulations": 4
+          }
+        ]
+      },
+      {
+        "caseId": "ladder-loads",
+        "mode": "replay",
+        "trialBudget": 3,
+        "modelBenefit": {
+          "ruleStrategy": "heuristic",
+          "partsSaved": 0,
+          "simulationsSaved": 0
+        },
+        "total": 32,
+        "feasible": 8,
+        "minimumParts": 6,
+        "best": [
+          [
+            "R38",
+            "R41",
+            "R65"
+          ]
+        ],
+        "strategies": [
+          {
+            "strategy": "topology",
+            "finalParts": 8,
+            "gap": 2,
+            "simulations": 4
+          },
+          {
+            "strategy": "heuristic",
+            "finalParts": 6,
+            "gap": 0,
+            "simulations": 4
+          },
+          {
+            "strategy": "adaptive",
+            "finalParts": 6,
+            "gap": 0,
+            "simulations": 4
+          }
+        ]
+      },
+      {
+        "caseId": "ladder-criteria",
+        "mode": "replay",
+        "trialBudget": 3,
+        "modelBenefit": {
+          "ruleStrategy": "topology",
+          "partsSaved": 0,
+          "simulationsSaved": 2
+        },
+        "total": 32,
+        "feasible": 2,
+        "minimumParts": 8,
+        "best": [
+          [
+            "R38"
+          ]
+        ],
+        "strategies": [
+          {
+            "strategy": "topology",
+            "finalParts": 8,
+            "gap": 0,
+            "simulations": 4
+          },
+          {
+            "strategy": "heuristic",
+            "finalParts": 8,
+            "gap": 0,
+            "simulations": 4
+          },
+          {
+            "strategy": "adaptive",
+            "finalParts": 8,
+            "gap": 0,
+            "simulations": 2
+          }
+        ]
+      }
+    ]
+  }
+}
