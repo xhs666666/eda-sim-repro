@@ -1135,7 +1135,7 @@ node("review-deep").addEventListener("click",async()=>{
 function renderProposal(model) {
   const enabled=hasPlan(model);
   node("results").classList.toggle("sample-plan",enabled);
-  node("inference").hidden=!enabled;
+  node("inference").hidden=node("case-library").hidden=!enabled;
   if(!enabled) return;
   updateReview();
   const live=model.mode==="deepseek-live";
@@ -1147,28 +1147,44 @@ function renderProposal(model) {
   node("proposal-raw").href=artifact(active.id,"model-reply.json");
   for(const letter of ["A","B","C"])
     node("sample-"+letter).setAttribute("aria-current",letter===model.label?"page":"false");
-  node("trial-choice").replaceChildren(...[null,...active.steps].map(step=>{
+  node("trial-choice").replaceChildren(...[null,...active.steps].map((step,index)=>{
     const button=document.createElement("button");
     button.type="button";
     button.dataset.ref=step?.ref??"";
-    button.textContent=step?step.ref+" · "+labels[step.decision]:"基线";
+    const additional=step && active.steps.slice(0,index-1).some(trial=>trial.decision==="accepted");
+    button.textContent=step?(additional?"再试删 ":"试删 ")+step.ref:"原始电路";
     button.className=step?.decision??"baseline";
     button.addEventListener("click",()=>selectStep(step,step?.sweep && model.label==="B"?"delta":"gain"));
     return button;
   }));
-  assign("trial-finding","正在核对波形…");
+  assign("trial-outcome","");
+  assign("trial-finding","正在读取原始电路…");
 }
 function explainTrial(step) {
   if(!hasPlan(active.model)) return;
   const point=hz(active.measurement.hz);
   const sweep=step?.sweep;
-  const detail=!step?"原始工程 · "+point+" 增益 "+db(active.original.db,4)
-    : !sweep?"主路保护生效，未断开 "+step.ref+"，未生成候选波形"
-    : active.model.label==="B"?point+" 偏差 "+db(Math.abs(step.db-active.original.db),4)+"，"+hz(sweep.atHz)+" 偏差 "+db(sweep.maxDeviationDb,4)+"，超过 "+db(sweep.toleranceDb,2)
-    : step.decision==="accepted"?sweep.samples+" 点最大偏差 "+db(sweep.maxDeviationDb,4)+"，原超限保留"
-    : point+" 增益从 "+db(active.original.db,4)+" 变为 "+db(step.db,4)+"，原超限消失";
+  let outcome, detail;
+  if (!step) {
+    outcome="先看原始电路";
+    detail=active.steps.length ?
+      "点「试删 "+active.steps[0].ref+"」，看原来的超限能否保留。" : "当前没有试删记录。";
+  } else if (step.decision==="accepted") {
+    outcome="可以删 "+step.ref;
+    detail="原来的超限仍能复现，"+sweep.samples+" 个频点的最大增益差为 "+db(sweep.maxDeviationDb,4)+"。";
+  } else {
+    outcome="必须保留 "+step.ref;
+    if (!sweep) {
+      detail="删去会影响测量通路，程序保留该元件。";
+    } else if (active.model.label==="B") {
+      detail=point+" 仍然超限，但 "+hz(sweep.atHz)+" 的差值为 "+db(sweep.maxDeviationDb,4)+"，超过 "+db(sweep.toleranceDb)+" 的容差。";
+    } else {
+      detail=point+" 的增益从 "+db(active.original.db)+" 升到 "+db(step.db)+"，原来的超限消失了。";
+    }
+  }
+  assign("trial-outcome",outcome);
   assign("trial-finding",detail);
-  node("trial-finding").dataset.result=step?.decision??"baseline";
+  node("trial-reading").dataset.result=step?.decision??"baseline";
 }
 function renderReport(preferredMode) {
   const { id, title, source, measurement, original, baseline, current, steps, accepted, finalPartCount, planSource, model, modelTurns, comparison } = active;
@@ -1177,8 +1193,12 @@ function renderReport(preferredMode) {
   renderProposal(model);
   renderMinimum(active.minimum);
   const replay = comparison?.mode === "replay";
-  const shortTitle=hasPlan(model)?{A:"单级 RC · 负载影响",B:"单级 RC · 扫频超差",C:"单级 RC · 主路保护"}[model.label]:null;
-  assign("report-title",shortTitle??((archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : "")));
+  const shortTitle=hasPlan(model)?{
+    A:"示例 · 哪些电阻可以删？",
+    B:"示例 · 只看一个频点够吗？",
+    C:"示例 · 哪些元件不能动？",
+  }[model.label]:null;
+  assign("report-title",shortTitle?"缩小电路，保留原来的故障":((archive && original.response?"四级 RC 带通":title) + (replay ? " · 历史回放" : "")));
   node("present").hidden=!active.network;
   if(active.network) steps.forEach((step,i)=>{step.removed=active.network.open[i]});
   const dual = active.format === "decision-080";
@@ -1190,7 +1210,11 @@ function renderReport(preferredMode) {
     : comparison || source.type === "sample" ? "自建样板" : "导入工程";
   assign("report-subtitle", origin + " · " + hz(measurement.hz) +
     " · 增益下限 " + db(measurement.minDb) + (isFilter ? " · 四组对照" : dual ? " · " + steps.length + " 次试删" : steps.length ? " · " + strategies[planSource] : ""));
-  if(hasPlan(model)) assign("report-subtitle","VIN → VOUT　"+hz(measurement.hz)+"　增益下限 "+db(measurement.minDb));
+  if (shortTitle) {
+    assign("report-subtitle","找出哪些元件可以去掉，交付一个还能复现超限的嘉立创工程。");
+    assign("trial-case",shortTitle);
+    assign("trial-problem","原始电路在 "+hz(measurement.hz)+" 的增益是 "+db(original.db)+"，低于 "+db(measurement.minDb)+" 的要求。");
+  }
   const precision=dual || active.waveformHeader || hasPlan(model) ? 4 : 2;
   assign("baseline-value", db(original.db,precision));
   assign("selected-value", db(current.db,precision));
@@ -1221,7 +1245,8 @@ function renderReport(preferredMode) {
   }
   for (const [link, file] of [["download", "project.zip"], ["evidence-link", "evidence.zip"],
     ["report-link", "result.json"], ["baseline-csv", "original-waveform.csv"]]) node(link).href = artifact(id, file);
-  node("summary").hidden = node("report-actions").hidden = node("trace-note").hidden = node("data-links").hidden = false;
+  node("summary").hidden = node("report-tools").hidden = node("trace-note").hidden = node("data-links").hidden = false;
+  node("report-tools").open=!shortTitle;
   node("model-trace").hidden = !model && !modelTurns;
   node("model-trace").open = false;
   for (const id of ["model-reason", "model-input", "model-output"]) node(id).hidden = !model;
@@ -1295,7 +1320,7 @@ function renderReport(preferredMode) {
   node("chart-placeholder").hidden = false;
   renderAnalysis();
   const recorded=hasPlan(model);
-  selectStep(recorded?steps[0]:retainedStep(),recorded && model.label==="B"?"delta":viewMode);
+  selectStep(recorded?null:retainedStep(),viewMode);
 }
 
 let upload,reading=false,revision=0,sourceMode="sample";

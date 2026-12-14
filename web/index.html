@@ -153,14 +153,17 @@
 
     <main id="results" tabindex="-1">
       <header class="report-head">
-        <div><h1 id="report-title">复验结果</h1><p id="report-subtitle">用扫频确认缩小后的工程仍能复现原有超限。</p></div>
-        <div class="report-actions" id="report-actions" hidden>
-          <button id="present" aria-pressed="false" class="button secondary" type="button">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M10 3v14M4 10h1l1-3 1 6 1-3M12 7h4m-4 3h4m-4 3h2"/></svg>图波同屏
-          </button>
-          <a id="download" class="button secondary">复现工程 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
-          <a id="evidence-link" class="button secondary">完整证据 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
-        </div>
+        <div><h1 id="report-title">电路故障复现</h1><p id="report-subtitle">缩小已经超限的电路，生成可交给同事复验的嘉立创工程。</p></div>
+        <details id="report-tools" open hidden>
+          <summary>工具与下载</summary>
+          <div class="report-actions" id="report-actions">
+            <button id="present" aria-pressed="false" class="button secondary" type="button">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M10 3v14M4 10h1l1-3 1 6 1-3M12 7h4m-4 3h4m-4 3h2"/></svg>图波同屏
+            </button>
+            <a id="download" class="button secondary" title="下载可用嘉立创打开的精简工程">复现工程 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
+            <a id="evidence-link" class="button secondary" title="下载原始工程、试删记录和波形，供同事复验">完整证据 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v3h12v-3"/></svg></a>
+          </div>
+        </details>
       </header>
       <p id="result-notice" class="result-notice" role="status" hidden></p>
 
@@ -182,23 +185,16 @@
         </dl>
       </section>
 
-      <section id="inference" aria-label="模型提议与本次复验" hidden>
-        <div class="proposal">
-          <strong id="proposal-model">GPT · 0.3.0</strong>
-          <span id="proposal-order"></span>
-          <span id="proposal-source">历史提议</span>
-          <a id="proposal-raw" target="_blank" rel="noopener">原始回复</a>
-        </div>
-        <nav aria-label="切换复验案例">
-          <a id="sample-A" href="/?case=gpt-A&amp;view=demo">A 可删与必留</a>
-          <a id="sample-B" href="/?case=gpt-B&amp;view=demo">B 扫频超差</a>
-          <a id="sample-C" href="/?case=gpt-C&amp;view=demo">C 主路保护</a>
-          <button type="button" id="review-deep" hidden>DeepSeek 复核</button>
-          <button type="button" id="to-band">导入四级带通</button>
-        </nav>
+      <section id="inference" aria-label="试删演示" hidden>
         <div class="trial-detail">
-          <span id="trial-choice" role="group" aria-label="切换试删记录"></span>
-          <span id="trial-finding" aria-live="polite"></span>
+          <div class="trial-context">
+            <h2 id="trial-case"></h2>
+            <p id="trial-problem"></p>
+          </div>
+          <div id="trial-choice" role="group" aria-label="选择一步试删"></div>
+          <div class="trial-reading" id="trial-reading" aria-live="polite">
+            <strong id="trial-outcome"></strong><p id="trial-finding"></p>
+          </div>
         </div>
         <p id="second-opinion" role="status" hidden></p>
       </section>
@@ -315,6 +311,24 @@
           </div>
         </section>
       </div>
+      <section id="case-library" aria-label="继续探索示例" hidden>
+        <details>
+          <summary>其他案例和模型记录</summary>
+          <div class="proposal">
+            <strong id="proposal-model">GPT · 0.3.0</strong>
+            <span id="proposal-order"></span>
+            <span id="proposal-source">历史提议</span>
+            <a id="proposal-raw" target="_blank" rel="noopener">原始回复</a>
+          </div>
+          <nav aria-label="切换复验案例">
+            <a id="sample-A" href="/?case=gpt-A&amp;view=demo">A 可删与必留</a>
+            <a id="sample-B" href="/?case=gpt-B&amp;view=demo">B 扫频超差</a>
+            <a id="sample-C" href="/?case=gpt-C&amp;view=demo">C 主路保护</a>
+            <button type="button" id="review-deep" hidden>DeepSeek 复核</button>
+          </nav>
+        </details>
+        <button class="button secondary" type="button" id="to-band">导入四级带通示例 →</button>
+      </section>
       <section id="turn-compare" class="turn-compare" aria-labelledby="turn-title" hidden>
         <div class="turn-heading">
           <h2 id="turn-title"></h2>

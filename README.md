@@ -16,7 +16,7 @@ npm run assess
 npm run studio
 ```
 
-打开[案例 A](http://127.0.0.1:4317/?case=gpt-A&view=demo)，点 R3 查看拒绝依据，再点「导入四级带通 → 运行本机复验」。Mac 可直接运行 [Start-Demo.command](Start-Demo.command)，使用 4328 端口。操作顺序见[录屏操作单](reports/record-0120-20261213.md)。
+打开[案例 A](http://127.0.0.1:4317/?case=gpt-A&view=demo)，点 R3 查看拒绝依据，再点「导入四级带通示例 → 运行本机复验」。Mac 可直接运行 [Start-Demo.command](Start-Demo.command)，使用 4328 端口。操作顺序见[录屏操作单](reports/record-0120-20261213.md)。
 
 | 验证对象 | 结果与边界 | 复核入口 |
 | --- | --- | --- |
