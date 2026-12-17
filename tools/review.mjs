@@ -1,9 +1,9 @@
-import { exportMinimum } from "./export-minimum.mjs";
+import { exportMinimum } from "../src/export-minimum.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareLadder } from "./ladder-bench.mjs";
-import { verifyHandoff } from "./verify-handoff.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
 
 mkdirSync("runs", {recursive:true});
 const root = mkdtempSync(join("runs","review-"));

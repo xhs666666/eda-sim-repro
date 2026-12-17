@@ -5,15 +5,15 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { buildCircuit } from "./repro.mjs";
-import { reduceProject } from "./reduce.mjs";
-import { compareSweeps } from "./sweep-check.mjs";
-import { buildEvidenceManifest, verifyHandoff } from "./verify-handoff.mjs";
-import { compareAcceptance, evaluateAcceptance, validateMeasurement } from "./acceptance.mjs";
-import { cases } from "./cases.mjs";
-import { readProject } from "./project-source.mjs";
+import { buildCircuit } from "../repro.mjs";
+import { reduceProject } from "../src/reduce.mjs";
+import { compareSweeps } from "../src/sweep-check.mjs";
+import { buildEvidenceManifest, verifyHandoff } from "../verify-handoff.mjs";
+import { compareAcceptance, evaluateAcceptance, validateMeasurement } from "../src/acceptance.mjs";
+import { cases } from "../src/cases.mjs";
+import { readProject } from "../src/project-source.mjs";
 
-const entry = fileURLToPath(new URL("./repro.mjs", import.meta.url));
+const entry = fileURLToPath(new URL("../repro.mjs", import.meta.url));
 const trials = [
   { id: "remove-branch", ref: "R2", decision: "accepted", gain: -22.0116, trial: -22.0116 },
   { id: "keep-load", ref: "R2", decision: "rejected", gain: -22.0542, trial: -16.0722 },
@@ -135,7 +135,7 @@ test("rejects a model proposal to remove a protected main resistor", async () =>
 test("independently verifies the handoff and detects altered archived measurements", async () => {
   const temp = mkdtempSync(join(tmpdir(), "jlc-handoff-test-"));
   try {
-    const source = fileURLToPath(new URL("evidence/ladder-comparison/ladder-sense/adaptive/", import.meta.url));
+    const source = fileURLToPath(new URL("../evidence/ladder-comparison/ladder-sense/adaptive/", import.meta.url));
     cpSync(source, temp, { recursive: true });
     const manifest = join(temp, "manifest.json");
     const seal = () => {

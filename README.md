@@ -21,7 +21,7 @@ npm run studio
 | 验证对象 | 结果与边界 | 复核入口 |
 | --- | --- | --- |
 | GPT 提议 | 回放 0.3.0 的三道固定题。当前代码重建工程、复算并验证交接，3/3 通过。未发起实时请求 | [原始答复](evidence/model-benchmark/gpt/reply.json) · [本版摘要](evidence/gpt-0120/summary.json) |
-| DeepSeek 复核 | 设置 `DEEPSEEK_API_KEY` 后启动工作台。点「DeepSeek 复核」并确认，向官方接口发送当前固定题一次。显示本次顺序与 GPT 历史顺序，分别记录原文。提示词格式不同 | `node --test gpt-archive.test.mjs` 验证模拟接口。真实服务需另行验证 |
+| DeepSeek 复核 | 设置 `DEEPSEEK_API_KEY` 后启动工作台。点「DeepSeek 复核」并确认，向官方接口发送当前固定题一次。显示本次顺序与 GPT 历史顺序，分别记录原文。提示词格式不同 | `node --test test/gpt-archive.test.mjs` 验证模拟接口。真实服务需另行验证 |
 | GPT 与 DeepSeek 同轮提议 | 两组凭据齐全后，在「三级 RC · 双路决策」手动运行。缺少配置时只允许双规则复验。该模式最多 32 次请求，可能产生费用 | [双模型调用](#双模型调用) |
 | 工程精简 | 四级带通逐次试删从 16 件减为 13 件。另行枚举 256 组得到唯一 11 件版，32 组合格。三级低通最少 10 件 | [四级网表](examples/native-rc/bandpass.cir) · `npm run assess` |
 | 反例 | 再删 R42，10 Hz 从 −8.2468 变为 −6.5030 dB，超过 −7 dB 上限 | 11 件版「支路分析」 |
@@ -35,6 +35,13 @@ npm run studio
 - 三个历史对照的结果分别是少保留 1 件、与规则持平、保留件数相同但少复算 2 次。结果说明模型提议在部分样板中能改进试删顺序。这次执行无在线模型请求，不能据此推断模型总耗时、费用或其他工程上的收益。
 
 当前工作台的模型入口仅面向 GPT 和 DeepSeek。导入本地网表时使用电路求解和组合枚举，不向模型发送本地文件。0.11.0 的策略对照及旧版兼容性材料仅作历史记录。程序导出并回读嘉立创文件，波形由独立 ngspice 计算。暂未完成本版嘉立创原生仿真页验证。
+
+### 代码从哪看
+
+- [工作台入口](studio.mjs) 和 [页面](web/)：启动服务、显示试删结果和下载证据。
+- [核心代码](src/)：从 [试删流程](src/reduce.mjs) 读起，再看 [验收判据](src/acceptance.mjs) 和 [最小方案搜索](src/minimum.mjs)。
+- [复验工具](tools/)、[测试](test/) 和 [模型输出格式](schemas/) 分开放置。案例输入在 [examples/](examples/)，可核对的历史结果在 [evidence/](evidence/)。
+- 根目录的 `repro.mjs`、`verify-handoff.mjs` 和 `Start-Demo.command` 保留原来的用法；`npm run assess`、`npm run review` 和 `npm run demo` 仍在根目录执行。
 
 ## 快速复现
 
@@ -165,7 +172,7 @@ node verify-handoff.mjs runs/dual-demo --audit
 
 ```sh
 npm ci --ignore-scripts
-node active.mjs runs/sallen-key
+node src/active.mjs runs/sallen-key
 node verify-handoff.mjs runs/sallen-key
 ```
 
@@ -188,7 +195,7 @@ node verify-handoff.mjs runs/sallen-key
 
 ```sh
 npm ci --ignore-scripts
-node import-ac.mjs examples/native-rc/loaded.cir examples/native-rc/loaded.json runs/loaded
+node tools/import-ac.mjs examples/native-rc/loaded.cir examples/native-rc/loaded.json runs/loaded
 node verify-handoff.mjs runs/loaded
 ```
 
@@ -206,16 +213,16 @@ node verify-handoff.mjs runs/loaded
 
 在导入命令末尾追加参考 CSV 文件路径。可用表头为 `trace,x,y` 或 `dataset,trace,x,y`（仅数据集 1）。每行轨迹名形如 `"v(in) gain"`、`"v(in) phase"`，对应频率 Hz、幅值 dB 或相位度数。需要同时提供输入、输出的两种轨迹。程序计算输出相对输入的增益和相位，处理相位绕回，逐点比较，拒绝插值和缺测。
 
-检查 `source-comparison.json` 中的 `comparison.passed`，允许误差 1e-8 dB 和 1e-7°。超差时退出码为 1。该字段与工程交接的 `verified` 分开。随附 [历史对照摘要](evidence/native-060/historical-comparison.json) 只含统计量和摘要，不含原项目。任何人均可用 `node --test native-rc.test.mjs` 从解析式独立生成一阶 RC 的 801 点参考波形，并验证故意改错一个相位点时失败。
+检查 `source-comparison.json` 中的 `comparison.passed`，允许误差 1e-8 dB 和 1e-7°。超差时退出码为 1。该字段与工程交接的 `verified` 分开。随附 [历史对照摘要](evidence/native-060/historical-comparison.json) 只含统计量和摘要，不含原项目。任何人均可用 `node --test test/native-rc.test.mjs` 从解析式独立生成一阶 RC 的 801 点参考波形，并验证故意改错一个相位点时失败。
 
 ### 已有嘉立创仿真页的实验接口
 
 目前只做了模拟宿主测试，尚未在真实客户端验收本版采集和回推。要求已有可见的 NGspice 仿真页（类型 8），使用官方桌面 CLI 提供的会话、项目和图页标识。没有自动创建仿真页、保存设计或替换当前工程。以下占位符须替换为实际值，`capture-dir` 和 `new-run` 分别为新目录。
 
 ```sh
-node native-session.mjs capture CLI SESSION PROJECT_UUID PAGE_UUID capture-dir
-node import-ac.mjs capture-dir/export.cir SETTINGS.json new-run
-node native-session.mjs push CLI SESSION PROJECT_UUID PAGE_UUID capture-dir new-run
+node tools/native-session.mjs capture CLI SESSION PROJECT_UUID PAGE_UUID capture-dir
+node tools/import-ac.mjs capture-dir/export.cir SETTINGS.json new-run
+node tools/native-session.mjs push CLI SESSION PROJECT_UUID PAGE_UUID capture-dir new-run
 ```
 
 第一步用 [getSimulationNetlistFile](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getsimulationnetlistfile.html) 只读导出，前后核对活动页和连续两份网表。第三步为可选操作，调用 [pushData](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_simulationengine.pushdata.html) 将经独立复算的**原始基线**发回同一会话。原始网表和点列作为本机 CLI 参数传递，受系统长度限制。一次采集只允许一次回推尝试，超时先核查页面和回执，不自动重试。
@@ -252,7 +259,7 @@ npm run review
 
 ```sh
 node verify-handoff.mjs evidence/ladder-comparison/ladder-loads/topology --audit
-node export-minimum.mjs evidence/ladder-comparison/ladder-loads/topology runs/minimum-demo
+node src/export-minimum.mjs evidence/ladder-comparison/ladder-loads/topology runs/minimum-demo
 node verify-handoff.mjs runs/minimum-demo
 ```
 
@@ -283,7 +290,7 @@ npm run studio
 用最新版官方 CLI，确认 `--help` 可运行。macOS 可传入客户端可执行文件完整路径。下面命令打开程序生成的原始工程及候选工程，从客户端导出实际原理图网表，与离线逐脚、参数记录对照。正常完成会生成 `eda-verification.json`。
 
 ```sh
-node eda-verify.mjs /path/to/lceda-pro runs/demo-a/result.json
+node tools/eda-verify.mjs /path/to/lceda-pro runs/demo-a/result.json
 ```
 
 该步骤核对真实嘉立创的工程打开与网表导出。当前频响求解在独立 ngspice 中运行。
@@ -293,9 +300,9 @@ node eda-verify.mjs /path/to/lceda-pro runs/demo-a/result.json
 在工作台选择「高阻采集」或「两级滤波」。运行本机复验会对比固定位号顺序和按拓扑及阻值排序。用 AI 运行会加入第三种策略，模型每轮看到当前拓扑、剩余预算和此前的实际扫频结果，并从剩余的接地支路中选择。主路径电阻和滤波电容由程序保护。每个策略使用同一个已写盘工程、相同测点和限值，最多试删 3 次。对比的复算次数含基线，交接验收另计一次。
 
 ```sh
-node ladder-bench.mjs rules runs/ladder-rules ladder-sense
-node ladder-bench.mjs live runs/ladder-live ladder-sense
-node ladder-bench.mjs replay runs/ladder-replay evidence/ladder-comparison/ladder-sense/adaptive ladder-sense
+node tools/ladder-bench.mjs rules runs/ladder-rules ladder-sense
+node tools/ladder-bench.mjs live runs/ladder-live ladder-sense
+node tools/ladder-bench.mjs replay runs/ladder-replay evidence/ladder-comparison/ladder-sense/adaptive ladder-sense
 ```
 
 `live` 使用已登录的 Codex CLI，实验样板均为本项目自建。其他工程只在本机走规则。为核实交接，程序独立打开各策略选出的 `.eprj3`，从保存文件提取元件和引脚，从头生成 ngspice 输入并复算。高阻采集样板的实测中，固定顺序和阻值规则由 9 件减至 7 件，OpenAI `gpt-6.2-sol` 由 9 件减至 6 件；另一份两级滤波样板中，模型与阻值规则均减至 6 件。两组记录均收录，模型收益应按具体工程和试删预算评估。[对照与证据](evidence/ladder-comparison)
@@ -307,9 +314,9 @@ node ladder-bench.mjs replay runs/ladder-replay evidence/ladder-comparison/ladde
 样板的 1 kHz 主验收原本超差。删掉 R41 后该项依然超差，201 点最大偏差为 0.027107 dB，低于 0.1 dB 容差，但 1500 Hz 相对 500 Hz 的增益从 −11.653540 dB 变为 −11.673608 dB，跌破 −11.665 dB 下限，程序因此保留 R41。打开工作台的 R41 记录可逐项核对。
 
 ```sh
-node ladder-bench.mjs rules runs/criteria-rules ladder-criteria
-node ladder-bench.mjs live runs/criteria-live ladder-criteria
-node ladder-bench.mjs replay runs/criteria-replay evidence/multi-criteria/adaptive ladder-criteria
+node tools/ladder-bench.mjs rules runs/criteria-rules ladder-criteria
+node tools/ladder-bench.mjs live runs/criteria-live ladder-criteria
+node tools/ladder-bench.mjs replay runs/criteria-replay evidence/multi-criteria/adaptive ladder-criteria
 node verify-handoff.mjs evidence/multi-criteria/heuristic
 ```
 
@@ -342,7 +349,7 @@ node verify-handoff.mjs evidence/ladder-comparison/ladder-sense/adaptive
 
 ```sh
 mkdir -p runs
-node contest-bench.mjs run evidence/model-benchmark/gpt/reply.json runs/gpt-check
+node tools/contest-bench.mjs run evidence/model-benchmark/gpt/reply.json runs/gpt-check
 ```
 
 ## 单个模型案例的复现
@@ -351,11 +358,11 @@ node contest-bench.mjs run evidence/model-benchmark/gpt/reply.json runs/gpt-chec
 
 ```sh
 mkdir -p runs
-node model-plan.mjs remove-branch > runs/model-prompt.txt
+node tools/model-plan.mjs remove-branch > runs/model-prompt.txt
 codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
-  --output-schema model-plan.schema.json -o runs/model-reply.json --json - \
+  --output-schema schemas/model-plan.schema.json -o runs/model-reply.json --json - \
   < runs/model-prompt.txt > runs/model-events.jsonl
-node apply-plan.mjs remove-branch runs/model-reply.json runs/model-selected
+node tools/apply-plan.mjs remove-branch runs/model-reply.json runs/model-selected
 ```
 
 也可在 Codex 或 WorkBuddy 使用 `SKILL.md`，让 Agent 先读取样板拓扑，再提出一次试删并实际调用脚本。
@@ -363,11 +370,11 @@ node apply-plan.mjs remove-branch runs/model-reply.json runs/model-selected
 连续试删可以用现有模型为双支路案例生成顺序，随后实际执行。只执行计划中的位号，判据和容差由验收输入固定。
 
 ```sh
-node model-plan.mjs mixed-branches --sequence > runs/sequence-prompt.txt
+node tools/model-plan.mjs mixed-branches --sequence > runs/sequence-prompt.txt
 codex exec --skip-git-repo-check --ephemeral --sandbox read-only -m gpt-6.2-sol \
-  --output-schema sequence-plan.schema.json -o runs/sequence-reply.json --json - \
+  --output-schema schemas/sequence-plan.schema.json -o runs/sequence-reply.json --json - \
   < runs/sequence-prompt.txt > runs/sequence-events.jsonl
-node apply-sequence.mjs mixed-branches runs/sequence-reply.json runs/sequence-demo
+node tools/apply-sequence.mjs mixed-branches runs/sequence-reply.json runs/sequence-demo
 ```
 
 ## 当前范围

@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
-import { reduceProject } from "./reduce.mjs";
-import { verifyHandoff } from "./verify-handoff.mjs";
-import { readSweep } from "./sweep-check.mjs";
-import { validateMeasurement } from "./acceptance.mjs";
-import { exportMinimum } from "./export-minimum.mjs";
+import { reduceProject } from "../src/reduce.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
+import { readSweep } from "../src/sweep-check.mjs";
+import { validateMeasurement } from "../src/acceptance.mjs";
+import { exportMinimum } from "../src/export-minimum.mjs";
 
 const sample = [
   "* LCEDA NGSPICE CIRCUIT: Synthetic RC",
@@ -81,7 +81,7 @@ test("decade checks require exact frequencies and a consistent sample count", ()
 });
 
 test("native CSV comparison checks phase, gain and every frequency independently", async () => {
-  const { compareNativeCsv } = await import("./native-wave.mjs");
+  const { compareNativeCsv } = await import("../src/native-wave.mjs");
   const points = [{frequencyHz:1,gainDb:-5,phaseDeg:179},{frequencyHz:10,gainDb:-8,phaseDeg:-170}];
   const csv = ["dataset,trace,x,y", ...["VIN","VOUT"].flatMap(net=>["gain","phase"].flatMap(field=>
     points.map(p=>'1,"v('+net+') '+field+'",'+p.frequencyHz+','+(net==="VIN"?0:field==="gain"?p.gainDb:p.phaseDeg))))].join("\n");
@@ -96,7 +96,7 @@ test("native CSV comparison checks phase, gain and every frequency independently
 });
 
 test("host requires the same project, simulation page and export before a single explicit push", async () => {
-  const { runOnPage } = await import("./native-session.mjs");
+  const { runOnPage } = await import("../tools/native-session.mjs");
   const target={projectUuid:"a".repeat(32),documentUuid:"b".repeat(16)};
   const doc={uuid:target.documentUuid,parentProjectUuid:target.projectUuid,documentType:8};
   let current=doc, sent=[], onExport=()=>{}, netlist=sample;
@@ -128,7 +128,7 @@ test("host requires the same project, simulation page and export before a single
 });
 
 test("push uses recomputed baseline points and never retries an uncertain event", async t => {
-  const {sessionCommand}=await import("./native-session.mjs");
+  const {sessionCommand}=await import("../tools/native-session.mjs");
   const {root,work}=setup(t);
   const capture=join(root,"page");
   const args=["cli","session","a".repeat(32),"b".repeat(16),capture];
@@ -159,7 +159,7 @@ test("a dropped source declaration cannot silently downgrade verification", asyn
 });
 
 test("working directory for local netlist input stays outside the public examples", async t => {
-  const {handle}=await import("./studio.mjs");
+  const {handle}=await import("../studio.mjs");
   const {Readable}=await import("node:stream");
   const {unzipSync}=await import("fflate");
   const {project}=setup(t);
@@ -194,7 +194,7 @@ test("CLI compares a real solver run to an independent analytic RC transfer on e
       '"v(n0) phase",'+f+','+(-Math.atan(w)*180/Math.PI));
   }
   writeFileSync(csv,rows.join("\n"));
-  const run=label=>spawnSync(process.execPath,["import-ac.mjs",project,"examples/native-rc/filter.json",join(root,label),csv],{encoding:"utf8",cwd:fileURLToPath(new URL(".",import.meta.url))});
+  const run=label=>spawnSync(process.execPath,["tools/import-ac.mjs",project,"examples/native-rc/filter.json",join(root,label),csv],{encoding:"utf8",cwd:fileURLToPath(new URL("..",import.meta.url))});
   const first=run("valid");
   assert.equal(first.status,0,first.stderr);
   const summary=JSON.parse(first.stdout);
@@ -209,7 +209,7 @@ test("CLI compares a real solver run to an independent analytic RC transfer on e
 });
 
 test("desktop readback targets the selected minimum even without step history",async()=>{
-  const {readbackTargets}=await import("./eda-targets.mjs");
+  const {readbackTargets}=await import("../src/eda-targets.mjs");
   const baseline={project:"original/original.eprj3"},selected="trial-1/trial-1.eprj3";
   assert.deepEqual(readbackTargets({baseline,selected,planSource:"exhaustive"},true).map(([name])=>name),["original","trial-1"]);
   assert.deepEqual(readbackTargets({baseline,selected:baseline.project},true).map(([name])=>name),["original"]);

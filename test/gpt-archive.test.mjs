@@ -5,9 +5,9 @@ import {dirname,join} from "node:path";
 import {tmpdir} from "node:os";
 import {Readable} from "node:stream";
 import {unzipSync} from "fflate";
-import {loadTrial} from "./gpt-archive.mjs";
-import {handle} from "./studio.mjs";
-import {verifyHandoff,buildEvidenceManifest} from "./verify-handoff.mjs";
+import {loadTrial} from "../gpt-archive.mjs";
+import {handle} from "../studio.mjs";
+import {verifyHandoff,buildEvidenceManifest} from "../verify-handoff.mjs";
 
 function temporary(t) {
   const dir=mkdtempSync(join(tmpdir(),"sim-replay-"));
@@ -79,7 +79,7 @@ for(const label of ["A","B","C"]) test("Rerun recorded "+label+" and verify expo
 });
 
 test("One DeepSeek review sends a fixed exercise and verifies a different order",async t=>{
-  const {reviewSample}=await import("./deepseek-review.mjs");
+  const {reviewSample}=await import("../src/deepseek-review.mjs");
   const dest=join(temporary(t),"run");
   let count=0;
   const result=await reviewSample("A",dest,"test-token",async(url,opts)=>{
@@ -103,7 +103,7 @@ test("One DeepSeek review sends a fixed exercise and verifies a different order"
   await assert.rejects(verifyHandoff(dest),/DeepSeek/);
 });
 test("DeepSeek never receives an override or a cross-origin request and never retries",async t=>{
-  const {reviewSample}=await import("./deepseek-review.mjs");
+  const {reviewSample}=await import("../src/deepseek-review.mjs");
   const dest=join(temporary(t),"run");
   const body={caseId:"gpt-A",strategy:"deepseek"};
   assert.equal((await request("/api/run",body)).status,403);

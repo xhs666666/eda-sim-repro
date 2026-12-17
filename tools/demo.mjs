@@ -3,10 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unzipSync, zipSync } from "fflate";
-import { networkFor, minimumView } from "./network.mjs";
+import { networkFor, minimumView } from "../src/network.mjs";
 
 // Only embed the audited public fixture. Never include a user's most recent Studio run.
-const source = path => readFileSync(new URL(path,import.meta.url));
+const source = path => readFileSync(new URL("../"+path,import.meta.url));
 const fixtures={
   analysisMinimum:["search-0110/compact","60f226d06b67d2dcebb1bf297abfd086ace03edebe9fb583d15dfcabadf07a2b"],
   analysis:["search-0110/series","d2b00f6bc212310d8bcdea1aeea13b3929958d7fbeddad26e73cb0dbdf039dfb"],

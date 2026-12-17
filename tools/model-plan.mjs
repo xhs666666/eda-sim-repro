@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const caseId = process.argv[2];
-if (!caseId) throw new Error("Usage: node model-plan.mjs CASE");
-const entry = fileURLToPath(new URL("./repro.mjs", import.meta.url));
+if (!caseId) throw new Error("Usage: node tools/model-plan.mjs CASE");
+const entry = fileURLToPath(new URL("../repro.mjs", import.meta.url));
 const { measurement, parts } = JSON.parse(execFileSync(process.execPath, [entry, "inspect", caseId], { encoding: "utf8" }));
 const selection = process.argv.includes("--sequence")
   ? "请识别输入旁路和输出负载，选择可以依次试删的旁路电阻。把更可能不影响原始超限的候选列在前面。工具会在每步独立重跑并保留或拒绝该删减。"

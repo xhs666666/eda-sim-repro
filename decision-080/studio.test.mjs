@@ -10,7 +10,7 @@ import {dirname,join} from 'node:path';
 import {unzipSync} from 'fflate';
 import {handle} from '../studio.mjs';
 import {verifyHandoff,buildEvidenceManifest} from '../verify-handoff.mjs';
-import {readbackTargets} from '../eda-targets.mjs';
+import {readbackTargets} from '../src/eda-targets.mjs';
 
 const host='127.0.0.1:'+(process.env.REPRO_STUDIO_PORT??4317);
 const sample={caseId:'decision-080'};

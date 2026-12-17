@@ -1,17 +1,17 @@
 import {verifyRecording,verifySecondOpinion} from "./gpt-archive.mjs";
-import { checkResponse } from "./rc-response.mjs";
-import { transferPoints } from "./native-wave.mjs";
-import { readNative, matchNative } from "./native-rc.mjs";
-import { auditMinimum, screenBranches, rankMinima } from "./minimum.mjs";
+import { checkResponse } from "./src/rc-response.mjs";
+import { transferPoints } from "./src/native-wave.mjs";
+import { readNative, matchNative } from "./src/native-rc.mjs";
+import { auditMinimum, screenBranches, rankMinima } from "./src/minimum.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { passiveValue, readProject } from "./project-source.mjs";
+import { passiveValue, readProject } from "./src/project-source.mjs";
 import { simulate } from "./repro.mjs";
-import { compareSweeps, readSweep, phaseHeader } from "./sweep-check.mjs";
-import { compareAcceptance, validateMeasurement } from "./acceptance.mjs";
+import { compareSweeps, readSweep, phaseHeader } from "./src/sweep-check.mjs";
+import { compareAcceptance, validateMeasurement } from "./src/acceptance.mjs";
 
 const manifestName = "manifest.json";
 const format = "jlc-sim-repro/evidence-v1";
@@ -104,7 +104,7 @@ export async function verifyHandoff(directory, { audit = false, wave = false } =
     return {...await verifyDecision(requireFile,verifySavedProject,audit),manifestFilesVerified:listed.size};
   }
   if (report.format==="active-070") {
-    const {verifyActive}=await import("./active.mjs");
+    const {verifyActive}=await import("./src/active.mjs");
     return {...await verifyActive(root,report,requireFile), manifestFilesVerified:listed?.size??null};
   }
   const { measurement } = report;

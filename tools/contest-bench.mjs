@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cases } from "./cases.mjs";
-import { reduceProject } from "./reduce.mjs";
-import { schematicDesign } from "./schematic.mjs";
+import { cases } from "../src/cases.mjs";
+import { reduceProject } from "../src/reduce.mjs";
+import { schematicDesign } from "../src/schematic.mjs";
 
 const fixtures = [
   { label: "A", id: "mixed-branches", instruction: "列出输入及输出两个接地电阻的试删顺序，优先试不易改变测量的支路", expects: ["R2:accepted", "R3:rejected"] },
@@ -13,7 +13,7 @@ const fixtures = [
 ];
 
 const [command, input, target] = process.argv.slice(2);
-const schemaPath = fileURLToPath(new URL("bench.schema.json", import.meta.url));
+const schemaPath = fileURLToPath(new URL("../schemas/bench.schema.json", import.meta.url));
 if (command === "prompt") {
   const questions = fixtures.map(({ label, id, instruction }) => {
     const spec = cases[id];
@@ -45,9 +45,25 @@ if (command === "prompt") {
     "contest-bench.mjs","cases.mjs","reduce.mjs","repro.mjs","project-source.mjs","schematic.mjs",
     "sweep-check.mjs","acceptance.mjs","ladder.mjs","minimum.mjs","native-rc.mjs","native-wave.mjs",
     "verify-handoff.mjs","gpt-archive.mjs","branch-search.mjs","rc-response.mjs"];
+  const buildPaths = {
+    "bench.schema.json": "schemas/bench.schema.json",
+    "contest-bench.mjs": "tools/contest-bench.mjs",
+    "cases.mjs": "src/cases.mjs",
+    "reduce.mjs": "src/reduce.mjs",
+    "project-source.mjs": "src/project-source.mjs",
+    "schematic.mjs": "src/schematic.mjs",
+    "sweep-check.mjs": "src/sweep-check.mjs",
+    "acceptance.mjs": "src/acceptance.mjs",
+    "ladder.mjs": "src/ladder.mjs",
+    "minimum.mjs": "src/minimum.mjs",
+    "native-rc.mjs": "src/native-rc.mjs",
+    "native-wave.mjs": "src/native-wave.mjs",
+    "branch-search.mjs": "src/branch-search.mjs",
+    "rc-response.mjs": "src/rc-response.mjs"
+  };
   const build = createHash("sha256");
   for (const name of tracked) {
-    const file = readFileSync(fileURLToPath(new URL(name, import.meta.url)));
+    const file = readFileSync(fileURLToPath(new URL("../"+(buildPaths[name] ?? name), import.meta.url)));
     build.update(name + "\0" + createHash("sha256").update(file).digest("hex") + "\n");
   }
   const record = { buildSha256: build.digest("hex"), passed: results.every(r => r.passed), results };
@@ -55,5 +71,5 @@ if (command === "prompt") {
   console.log(JSON.stringify(record, null, 2));
   if (!record.passed) process.exitCode = 1;
 } else {
-  throw new Error("Usage: node contest-bench.mjs prompt | run REPLY NEW_FOLDER");
+  throw new Error("Usage: node tools/contest-bench.mjs prompt | run REPLY NEW_FOLDER");
 }

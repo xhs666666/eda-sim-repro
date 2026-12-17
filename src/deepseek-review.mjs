@@ -1,9 +1,9 @@
 import {writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {createHash} from "node:crypto";
-import {loadTrial} from "./gpt-archive.mjs";
+import {loadTrial} from "../gpt-archive.mjs";
 import {reduceProject} from "./reduce.mjs";
-import {verifyHandoff} from "./verify-handoff.mjs";
+import {verifyHandoff} from "../verify-handoff.mjs";
 
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 const model="deepseek-flash";

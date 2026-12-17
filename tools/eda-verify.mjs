@@ -1,4 +1,4 @@
-import { readbackTargets } from "./eda-targets.mjs";
+import { readbackTargets } from "../src/eda-targets.mjs";
 import { execFileSync } from "node:child_process";
 import { realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const [cli, reportFile, flag] = process.argv.slice(2);
 if (!cli || !reportFile || (flag && flag !== "--selected-only")) {
-  throw new Error("Usage: node eda-verify.mjs EDA_CLI RUN/result.json [--selected-only]");
+  throw new Error("Usage: node tools/eda-verify.mjs EDA_CLI RUN/result.json [--selected-only]");
 }
 const root = realpathSync(dirname(resolve(reportFile)));
 const script = fileURLToPath(new URL("./eda-readback.js", import.meta.url));

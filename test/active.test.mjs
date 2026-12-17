@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { analyze, verifyTrace, vendorTemplate, verifyProject } from "./active.mjs";
+import { analyze, verifyTrace, vendorTemplate, verifyProject } from "../src/active.mjs";
 
-const trace = () => JSON.parse(readFileSync(new URL("./evidence/active-070/trace-0.json",import.meta.url)));
+const trace = () => JSON.parse(readFileSync(new URL("../evidence/active-070/trace-0.json",import.meta.url)));
 test("Reject missing samples, mixed configurations, diagnostics and unverified models",()=>{
   for (const alter of [
     t=>t.traces[0].points.pop(), t=>t.traces[1].points[4][0]+=1,
@@ -39,12 +39,12 @@ test("Sallen-Key replay keeps the load and feedback, and checks both saved proje
 });
 
 test("Studio active replay ships both editable projects, pinned receipts and independently repeatable AC results",async t=>{
-  const {handle}=await import("./studio.mjs");
+  const {handle}=await import("../studio.mjs");
   const {Readable}=await import("node:stream");
   const {unzipSync}=await import("fflate");
   const {mkdirSync,rmSync}=await import("node:fs");
   const {dirname}=await import("node:path");
-  const {verifyHandoff}=await import("./verify-handoff.mjs");
+  const {verifyHandoff}=await import("../verify-handoff.mjs");
   const request=async(url,input)=>{
     const req=Readable.from(input?[JSON.stringify(input)]:[]);
     req.method=input?"POST":"GET";

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {tmpdir} from "node:os";
-import {reduceProject} from "./reduce.mjs";
-import {verifyHandoff} from "./verify-handoff.mjs";
-import {exportMinimum} from "./export-minimum.mjs";
-import {readSweep,compareSweeps} from "./sweep-check.mjs";
+import {reduceProject} from "../src/reduce.mjs";
+import {verifyHandoff} from "../verify-handoff.mjs";
+import {exportMinimum} from "../src/export-minimum.mjs";
+import {readSweep,compareSweeps} from "../src/sweep-check.mjs";
 
 const project=resolve("examples/native-rc/phase-guard.cir");
 const settings={project,input:"DRIVE",output:"SENSE",hz:1000,minDb:-18,toleranceDb:0.1,phaseToleranceDeg:0.2};
@@ -50,7 +50,7 @@ test("phase comparisons wrap at 180 degrees and reject missing columns",()=>{
 });
 
 import {Readable} from "node:stream";
-import {handle} from "./studio.mjs";
+import {handle} from "../studio.mjs";
 import {unzipSync} from "fflate";
 const host="127.0.0.1:"+(process.env.REPRO_STUDIO_PORT??4317);
 async function request(url,body) {
@@ -72,7 +72,7 @@ test("file inspection infers both ports and preserves bytes without model or pat
   const run=await request("/api/run",{upload,...measurement,strategy:"sensitivity",audit:true});
   assert.equal(run.code,200,run.data);
   const r=JSON.parse(run.data);
-  t.after(()=>rmSync(new URL("runs/studio/"+r.id,import.meta.url),{recursive:true,force:true}));
+  t.after(()=>rmSync(new URL("../runs/studio/"+r.id,import.meta.url),{recursive:true,force:true}));
   assert.deepEqual(r.steps.map(s=>s.ranking.length),[2,1]);
   assert.equal(r.steps[0].ranking[1].ok,false);
   const files=unzipSync((await request("/api/results/"+r.id+"/evidence.zip")).data);

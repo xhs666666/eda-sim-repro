@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
-import { officialScript, storedParts } from "./repro.mjs";
+import { officialScript, storedParts } from "../repro.mjs";
 import { identifyLadder } from "./ladder.mjs";
 
 const safeNet = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;

@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {unzipSync} from "fflate";
-import {readNative} from "./native-rc.mjs";
-import {cases} from "./cases.mjs";
-import {designFor} from "./active-project.mjs";
-import {networkFor} from "./network.mjs";
+import {readNative} from "../src/native-rc.mjs";
+import {cases} from "../src/cases.mjs";
+import {designFor} from "../src/active-project.mjs";
+import {networkFor} from "../src/network.mjs";
 
 function passive(name,steps=[]) {
   const {ladder,measurement}=cases[name];

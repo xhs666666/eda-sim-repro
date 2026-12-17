@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { officialScript, storedParts } from "./repro.mjs";
+import { officialScript, storedParts } from "../repro.mjs";
 
 export const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + "\n");

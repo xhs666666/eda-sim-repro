@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { sha256 } from "./native-rc.mjs";
-import { verifyHandoff } from "./verify-handoff.mjs";
+import { sha256 } from "../src/native-rc.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
 
 // Only this fixed function runs in the host. All caller values use CLI args.
 export async function runOnPage(eda, request) {
@@ -69,7 +69,7 @@ function invoke(cli,session,request) {
 export async function sessionCommand(args,call=invoke) {
   const [action,cli,session,projectUuid,documentUuid,folder,run]=args;
   if (!cli || !folder || !["capture","push"].includes(action) || args.length!==(action==="capture"?6:7)) {
-    throw new Error("用法 node native-session.mjs capture|push CLI SESSION PROJECT_UUID PAGE_UUID CAPTURE_DIR [RUN_DIR]");
+    throw new Error("用法 node tools/native-session.mjs capture|push CLI SESSION PROJECT_UUID PAGE_UUID CAPTURE_DIR [RUN_DIR]");
   }
   const target={session,projectUuid,documentUuid};
   const file=join(folder,"capture.json");

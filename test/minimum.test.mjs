@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { verifyHandoff } from "./verify-handoff.mjs";
-import { compareLadder } from "./ladder-bench.mjs";
-import { reduceProject } from "./reduce.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
+import { compareLadder } from "../tools/ladder-bench.mjs";
+import { reduceProject } from "../src/reduce.mjs";
 
-const fixture = name => fileURLToPath(new URL("evidence/" + name + "/", import.meta.url));
+const fixture = name => fileURLToPath(new URL("../evidence/" + name + "/", import.meta.url));
 function scratch(t) {
   const root = mkdtempSync(join(tmpdir(), "repro-min-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -57,7 +57,7 @@ test("new three-stage case independently rechecks all shunts and detects an edit
 });
 
 test("workbench replays without live inference and exports independently auditable evidence", async t => {
-  const { handle } = await import("./studio.mjs");
+  const { handle } = await import("../studio.mjs");
   const { unzipSync } = await import("fflate");
   const { Readable } = await import("node:stream");
   const root = scratch(t);
@@ -99,7 +99,7 @@ test("workbench replays without live inference and exports independently auditab
 });
 
 test("the minimum is a separate editable project, leaving the original strategy intact", async t => {
-  const { exportMinimum } = await import("./export-minimum.mjs");
+  const { exportMinimum } = await import("../src/export-minimum.mjs");
   const source = fixture("ladder-comparison/ladder-loads/topology");
   const old = readFileSync(join(source,"result.json"));
   const dest = join(scratch(t),"minimum");
@@ -125,7 +125,7 @@ test("replay cannot silently skip all model turns after a threshold change", asy
 });
 
 test("equal size designs prioritize joint margin, even when the first or smallest-gain entry loses",async()=>{
-  const {rankMinima}=await import("./minimum.mjs");
+  const {rankMinima}=await import("../src/minimum.mjs");
   const measurement={toleranceDb:0.1,phaseToleranceDeg:0.2};
   const row=(ref,gain,phase)=>({feasible:true,removed:[ref],maxDeviationDb:gain,phase:{delta:phase}});
   const subsets=[row("R4",0.01,0.18),row("R3",0.05,0.08),row("R2",0.04,0.10),

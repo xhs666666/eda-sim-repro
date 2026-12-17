@@ -10,9 +10,9 @@
     "case": "node repro.mjs",
     "studio": "node studio.mjs",
     "test": "node --test",
-    "review": "node review.mjs",
-    "assess": "node assess.mjs",
-    "demo": "node demo.mjs"
+    "review": "node tools/review.mjs",
+    "assess": "node tools/assess.mjs",
+    "demo": "node tools/demo.mjs"
   },
   "dependencies": {
     "eecircuit-engine": "1.9.0",

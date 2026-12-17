@@ -3,13 +3,13 @@ import { fileURLToPath } from "node:url";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { cases } from "./cases.mjs";
-import { readProject } from "./project-source.mjs";
-import { reduceProject } from "./reduce.mjs";
-import { buildCircuit, simulate } from "./repro.mjs";
-import { proposeNext } from "./studio-model.mjs";
-import { compareSweeps, readSweep } from "./sweep-check.mjs";
-import { compareAcceptance } from "./acceptance.mjs";
+import { cases } from "../src/cases.mjs";
+import { readProject } from "../src/project-source.mjs";
+import { reduceProject } from "../src/reduce.mjs";
+import { buildCircuit, simulate } from "../repro.mjs";
+import { proposeNext } from "../src/studio-model.mjs";
+import { compareSweeps, readSweep } from "../src/sweep-check.mjs";
+import { compareAcceptance } from "../src/acceptance.mjs";
 
 export function archivedCase(caseId) {
   const roots = new Map([
@@ -18,7 +18,7 @@ export function archivedCase(caseId) {
     ["ladder-criteria", "multi-criteria"],
   ]);
   if (!roots.has(caseId)) throw new Error("这个案例没有已保存的 AI 记录");
-  return fileURLToPath(new URL("./evidence/" + roots.get(caseId) + "/adaptive/", import.meta.url));
+  return fileURLToPath(new URL("../evidence/" + roots.get(caseId) + "/adaptive/", import.meta.url));
 }
 
 function recordedTurn(replyDirectory, data, dir, turn) {
@@ -114,7 +114,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const [mode, target, third, fourth] = process.argv.slice(2);
   const [replyDirectory, caseId] = mode === "replay" ? [third, fourth] : [undefined, third];
   if (!["rules", "live", "replay"].includes(mode) || !target || (mode === "replay" && !replyDirectory)) {
-    throw new Error("Usage: node ladder-bench.mjs rules|live NEW_FOLDER [CASE] | replay NEW_FOLDER REPLY_DIRECTORY [CASE]");
+    throw new Error("Usage: node tools/ladder-bench.mjs rules|live NEW_FOLDER [CASE] | replay NEW_FOLDER REPLY_DIRECTORY [CASE]");
   }
   const { comparison } = await compareLadder({ mode, target, replyDirectory, caseId });
   console.log(JSON.stringify(comparison, null, 2));

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {unzipSync} from "fflate";
-import {analyze,search} from "./branch-search.mjs";
+import {analyze,search} from "../src/branch-search.mjs";
 
 function fixture(name) {
   return JSON.parse(Buffer.from(unzipSync(readFileSync("evidence/"+name+"/compact.zip"))["result.json"]));

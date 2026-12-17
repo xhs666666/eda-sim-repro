@@ -38,7 +38,7 @@ export function verifyRecording(report,requireFile) {
 }
 export async function replayTrial(label,dir) {
   const {row,files,proposal}=sample(label);
-  const {reduceProject}=await import("./reduce.mjs");
+  const {reduceProject}=await import("./src/reduce.mjs");
   const {verifyHandoff}=await import("./verify-handoff.mjs");
   const report=await reduceProject({caseId:row.id},dir,async()=>{
     for(const [name,bytes] of Object.entries(files)) writeFileSync(join(dir,name),bytes);

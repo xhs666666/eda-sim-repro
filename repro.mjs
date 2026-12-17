@@ -1,6 +1,6 @@
-import { checkResponse } from "./rc-response.mjs";
-import { transferPoints } from "./native-wave.mjs";
-import { phaseHeader } from "./sweep-check.mjs";
+import { checkResponse } from "./src/rc-response.mjs";
+import { transferPoints } from "./src/native-wave.mjs";
+import { phaseHeader } from "./src/sweep-check.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,11 +8,11 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Simulation } from "eecircuit-engine";
-import { cases } from "./cases.mjs";
-import { connectDesign, schematicDesign } from "./schematic.mjs";
-import { checkSavedSweeps } from "./sweep-check.mjs";
-import { ladderDesign, wireLadder } from "./ladder.mjs";
-import { evaluateAcceptance, sweepSettings, acCommand } from "./acceptance.mjs";
+import { cases } from "./src/cases.mjs";
+import { connectDesign, schematicDesign } from "./src/schematic.mjs";
+import { checkSavedSweeps } from "./src/sweep-check.mjs";
+import { ladderDesign, wireLadder } from "./src/ladder.mjs";
+import { evaluateAcceptance, sweepSettings, acCommand } from "./src/acceptance.mjs";
 
 const require = createRequire(import.meta.url);
 const authoring = dirname(require.resolve("easyeda-eprj3-skill/package.json"));

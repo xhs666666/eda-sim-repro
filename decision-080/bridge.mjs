@@ -2,8 +2,8 @@ import {join} from 'node:path';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {isDeepStrictEqual} from 'node:util';
 import {buildCircuit,solveAC} from '../repro.mjs';
-import {transferPoints} from '../native-wave.mjs';
-import {passiveValue} from '../project-source.mjs';
+import {transferPoints} from '../src/native-wave.mjs';
+import {passiveValue} from '../src/project-source.mjs';
 import {ladder,deck,solve,wrap,parts,refs} from './circuit.mjs';
 import {hash} from './decision.mjs';
 

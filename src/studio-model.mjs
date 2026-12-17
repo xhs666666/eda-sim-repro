@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const schema = name => fileURLToPath(new URL(name, import.meta.url));
+const schema = name => fileURLToPath(new URL("../schemas/"+name, import.meta.url));
 
 async function ask(prompt, dir, prefix, outputSchema) {
   const name = process.env.REPRO_CODEX_MODEL || "gpt-6.2-sol";

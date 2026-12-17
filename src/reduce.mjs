@@ -1,11 +1,11 @@
 import { fixedShunts } from "./ladder.mjs";
 import { screenBranches } from "./minimum.mjs";
 import { readNative, readUpload, matchNative } from "./native-rc.mjs";
-import { verifyHandoff } from "./verify-handoff.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cases } from "./cases.mjs";
-import { buildCircuit, simulate } from "./repro.mjs";
+import { buildCircuit, simulate } from "../repro.mjs";
 import { readProject } from "./project-source.mjs";
 import { circuitRoles } from "./schematic.mjs";
 import { checkSavedSweeps, phaseHeader, readSweep } from "./sweep-check.mjs";

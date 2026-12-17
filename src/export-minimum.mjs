@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { rankMinima } from "./minimum.mjs";
 import { readProject } from "./project-source.mjs";
-import { buildCircuit, simulate } from "./repro.mjs";
-import { verifyHandoff } from "./verify-handoff.mjs";
+import { buildCircuit, simulate } from "../repro.mjs";
+import { verifyHandoff } from "../verify-handoff.mjs";
 import { compareSweeps, readSweep, phaseHeader } from "./sweep-check.mjs";
 
 export async function exportMinimum(source, target) {
@@ -42,7 +42,7 @@ export async function exportMinimum(source, target) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  if (process.argv.length !== 4) throw new Error("用法 node export-minimum.mjs 证据目录 新目录");
+  if (process.argv.length !== 4) throw new Error("用法 node src/export-minimum.mjs 证据目录 新目录");
   const {report} = await exportMinimum(process.argv[2],process.argv[3]);
   console.log("最小方案", join(process.argv[3],report.selected), "保留件数",report.finalPartCount);
 }

@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { buildProject, designFor, sha, verifyProject } from "./active-project.mjs";
-import { solveAC } from "./repro.mjs";
+import { solveAC } from "../repro.mjs";
 import { transferPoints } from "./native-wave.mjs";
 import { compareSweeps } from "./sweep-check.mjs";
 
@@ -131,7 +131,7 @@ export async function analyze(directory) {
   const dir=resolve(directory);
   mkdirSync(dirname(dir),{recursive:true});
   mkdirSync(dir);
-  const evaluation=await evaluate(name=>readFileSync(new URL("./evidence/active-070/"+name,import.meta.url)));
+  const evaluation=await evaluate(name=>readFileSync(new URL("../evidence/active-070/"+name,import.meta.url)));
   const baseline=buildProject(dir,"original",0);
   const handoff=buildProject(dir,"selected",evaluation.selected.mask);
   const report=reportFor(evaluation,baseline,handoff);
@@ -161,7 +161,7 @@ export async function verifyActive(dir,report,requireFile) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  if (process.argv.length!==3) throw Error("Usage: node active.mjs NEW_DIRECTORY");
+  if (process.argv.length!==3) throw Error("Usage: node src/active.mjs NEW_DIRECTORY");
   const report=await analyze(process.argv[2]);
   console.log(JSON.stringify({status:report.status,selected:report.selected,
     combinations:report.combinations.map(c=>({removed:c.removed,idealDb:c.ideal.db,vendorDb:c.vendor.db,

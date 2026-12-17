@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {unzipSync} from "fflate";
-import {buildDemo} from "./demo.mjs";
+import {buildDemo} from "../tools/demo.mjs";
 
 for (const kind of ["dual","phase-guard","series","bandpass","analysis"]) test(kind+" replay uses only pinned evidence and no fetch",async()=>{
   const band=kind==="bandpass"||kind==="analysis", phase=kind==="phase-guard", pair=kind==="series";
